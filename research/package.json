@@ -1,0 +1,25 @@
+{
+  "name": "gta-vi-save-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local editor for Grand Theft Auto VI Xbox connected storage saves",
+  "license": "Apache-2.0",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/run-tests.mjs",
+    "test:browser": "node tools/browser-check.mjs",
+    "test:story": "node tests/storysave-check.mjs",
+    "test:browser-codec": "node tests/browser-codec-check.mjs",
+    "build:browser-codec": "esbuild tools/browser-build/entry.js --bundle --format=iife --platform=browser --target=es2020 --loader:.wasm=base64 --outfile=js/core/storysave-browser.js --alias:node:assert/strict=./tools/browser-build/shims/assert.js --alias:node:util=./tools/browser-build/shims/util.js --alias:util=./tools/browser-build/shims/util.js --alias:node:crypto=./tools/browser-build/shims/crypto.js --alias:crypto=./tools/browser-build/shims/crypto.js --alias:node:fs=./tools/browser-build/shims/fs.js --alias:fs=./tools/browser-build/shims/fs.js --alias:node:path=./tools/browser-build/shims/path.js --alias:path=./tools/browser-build/shims/path.js --inject:./tools/browser-build/buffer-inject.js",
+    "screenshots": "node tools/screenshot.mjs",
+    "probe:integrity": "node tools/probe-integrity.mjs",
+    "probe:encoding": "node tools/probe-encoding.mjs",
+    "probe:signature": "node tools/probe-signature.mjs",
+    "probe:cipher": "node tools/probe-story-cipher.mjs",
+    "resolve:names": "node tools/resolve-structural.mjs"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

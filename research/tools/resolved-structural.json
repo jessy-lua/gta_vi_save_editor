@@ -1,0 +1,18 @@
+{
+ "$0x0db758b2": "lookVerticalSensitivity",
+ "$0x316ef516": "mouseAimVerticalSensitivity",
+ "$0x3588d43d": "playerStatus",
+ "$0x4363a460": "objectiveMarkerMissionSettingsVehicles",
+ "$0x47b6d29d": "aimHorizontalSensitivity",
+ "$0x4b6fbf61": "wantedStars",
+ "$0x4f0176b6": "mouseAimHorizontalSensitivity",
+ "$0x525fbf2c": "radarSize",
+ "$0x55c189fe": "lookAcceleration",
+ "$0x6b34fe60": "general",
+ "$0x8f12d59c": "thirdPerson",
+ "$0xa9666ef8": "aimVerticalSensitivity",
+ "$0xc7fbada1": "compassMode",
+ "$0xdd86be4c": "lookHorizontalSensitivity",
+ "$0xf201661a": "vehicleFollowPitch",
+ "$0xf9713d90": "aimAcceleration"
+}
