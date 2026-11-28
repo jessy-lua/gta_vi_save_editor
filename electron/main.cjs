@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 
 const OPEN_FILTERS = [
-  { name: 'GTA VI saves', extensions: ['viss', 'asav', 'jsav'] },
+  // Victory blobs have no extension at all — accept everything and detect
+  // the format from the bytes.
   { name: 'All files', extensions: ['*'] }
 ];
 
@@ -59,7 +60,8 @@ ipcMain.handle('viceforge:readFile', async (_event, filePath) => {
 ipcMain.handle('viceforge:saveFile', async (_event, defaultName, bytes) => {
   const result = await dialog.showSaveDialog(win, { defaultPath: defaultName });
   if (result.canceled || !result.filePath) return false;
-  await fsp.writeFile(result.filePath, Buffer.from(bytes), { flag: 'wx' });
+  // The save dialog already asked about overwriting an existing file.
+  await fsp.writeFile(result.filePath, Buffer.from(bytes));
   return true;
 });
 

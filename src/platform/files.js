@@ -11,18 +11,17 @@ export const platform = bridge ? 'electron' : canUseFsApi ? 'web-fs-api' : 'web-
 export const hasDirectSave = platform === 'electron' || canUseFsApi;
 
 /** Pick one file to open. Returns { name, bytes } or null. */
-export async function openFile(accept = []) {
+export async function openFile() {
+  // Victory blobs have no extension at all (`0`, `1`, `manifest`), so every
+  // file type is accepted and the format is detected from the bytes.
   if (bridge) {
-    const picked = await bridge.pickFile(accept);
+    const picked = await bridge.pickFile();
     if (!picked) return null;
     return { name: picked.name, bytes: await bridge.readFile(picked.path) };
   }
   if (canUseFsApi) {
     try {
-      const [handle] = await window.showOpenFilePicker({
-        types: accept.length ? [{ description: 'Save files', accept: { 'application/octet-stream': accept } }] : undefined,
-        excludeAcceptAllOption: false
-      });
+      const [handle] = await window.showOpenFilePicker({ excludeAcceptAllOption: false });
       const file = await handle.getFile();
       return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), handle };
     } catch {
@@ -32,7 +31,6 @@ export async function openFile(accept = []) {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
-    if (accept.length) input.accept = accept.join(',');
     input.onchange = () => {
       const file = input.files[0];
       if (!file) return resolve(null);

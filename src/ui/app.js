@@ -51,12 +51,13 @@ export function createApp({ codec }) {
   // ------------------------------------------------------------ loading
 
   async function loadFromPicker() {
-    const picked = await openFile(['.viss', '.asav', '.jsav']);
+    const picked = await openFile();
     if (!picked) return;
     let container = null;
     if (picked.path) {
       // Electron: a blob opened from a Victory version folder carries its
-      // slot with it — saves then go to a fresh vN+1 automatically.
+      // slot with it — saves then go to a fresh vN+1 automatically. The
+      // uploaded filename is kept exactly as picked.
       const context = await detectVictoryContext(picked.path);
       if (context) {
         container = {
@@ -65,7 +66,6 @@ export function createApp({ codec }) {
           folder: context.slotDir,
           versionDir: context.versionDir
         };
-        picked.name = `${container.names?.[0] ?? picked.name}.asav`;
       }
     }
     openBytes(picked.name, picked.bytes, { ...picked, container });
@@ -325,11 +325,13 @@ export function createApp({ codec }) {
   async function saveAsUploaded(sealed) {
     const s = state.session;
     const rep = s.sourceRepresentation;
+    // Saves keep the exact filename the file was loaded with — no suffix,
+    // no added extension (Victory blobs usually have none at all).
     const upload = s.uploadName || s.name;
     if (rep === 'archive') {
-      await exportFile(suggestedName(upload, '.viss'), s.exportViss(sealed.data));
+      await exportFile(upload, s.exportViss(sealed.data));
     } else if (rep === 'jsav') {
-      await exportFile(suggestedName(upload, '.jsav'), sealed.data);
+      await exportFile(upload, sealed.data);
     } else {
       // raw ASAV (story, settings or player). Warn when a slot's companion
       // header must be regenerated with the new block — a bare `0` alone
@@ -339,16 +341,9 @@ export function createApp({ codec }) {
           + 'Use the desktop app (writes vN+1 for you) or import the exported '
           + 'block as a .viss archive.', 'info');
       }
-      await exportFile(suggestedName(upload, '.asav'), sealed.data);
+      await exportFile(upload, sealed.data);
     }
     acceptSaved(sealed);
-  }
-
-  /** Suggested save name: original upload name, never a bare slot blob id. */
-  function suggestedName(uploadName, ext) {
-    const stem = uploadName.replace(/\.[^.]+$/, '').replace(/__BACKUP$/i, '');
-    const safe = /^(0|1|manifest)$/i.test(stem) ? stem + '.edited' : stem;
-    return safe + '.edited' + ext;
   }
 
   /** After a successful save the sealed bytes become the new baseline. */
