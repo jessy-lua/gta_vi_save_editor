@@ -13,7 +13,11 @@
     "test:watch": "vitest",
     "start": "electron .",
     "build-names": "node tools/build-hash-names.mjs",
-    "build:electron": "vite build && electron-builder --win"
+    "build:electron": "vite build && electron-builder --win",
+    "build:web": "vite build",
+    "build:electron:win": "electron-builder --win",
+    "build:electron:mac": "electron-builder -m",
+    "build:electron:linux": "electron-builder -l"
   },
   "devDependencies": {
     "electron": "^34.0.0",
@@ -61,6 +65,30 @@
     },
     "portable": {
       "artifactName": "ViceForge-Portable-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage"
+        },
+        {
+          "target": "tar.gz"
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility"
     }
   }
 }
