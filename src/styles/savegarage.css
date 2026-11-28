@@ -11,17 +11,38 @@
 .slotstrip::-webkit-scrollbar{display:none}
 .slotstrip:empty{display:none}
 .slotcard{
-  display:flex;flex-direction:column;gap:2px;justify-content:center;min-width:200px;
+  position:relative;display:flex;flex-direction:column;gap:2px;justify-content:center;min-width:200px;
   padding:9px 16px;border-radius:12px;border:1px solid var(--line2);cursor:pointer;
   background:var(--sf2);text-align:left;color:var(--tx);font-family:var(--body);
-  transition:border-color .15s,transform .15s,box-shadow .2s;
+  transition:border-color .15s,transform .15s,box-shadow .2s,opacity .15s;
 }
 .slotcard:hover{transform:translateY(-1px);border-color:var(--cyan)}
+.slotcard.inactive{opacity:.68}
+.slotcard.inactive:hover{opacity:1}
 .slotcard .slot-kind{font-size:10.5px;color:var(--tx3);letter-spacing:.06em}
 .slotcard .slot-title{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 .slotcard.on{border-color:var(--mag);box-shadow:0 0 0 1px var(--mag),0 4px 18px rgba(255,46,136,.22)}
 .slotcard.on .slot-kind{color:#ff8fc0}
 .slotcard .slot-sub{font-family:var(--mono);font-size:10px;color:var(--tx3)}
+.slotcard .tabclose{
+  position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:6px;border:none;
+  background:transparent;color:var(--tx3);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .12s,background .12s,color .12s;padding:0;
+}
+.slotcard:hover .tabclose,.slotcard .tabclose:focus-visible{opacity:1}
+.slotcard .tabclose:hover{background:rgba(255,77,94,.16);color:var(--red)}
+.slotcard .tabclose .ic{width:12px;height:12px}
+.slotcard .tabdirty{
+  position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;
+  background:var(--amber);box-shadow:0 0 8px var(--amber);
+}
+.slotcard:hover .tabdirty,.slotcard.on .tabdirty{right:30px}
+.slotcard.add{
+  min-width:130px;flex-direction:row;align-items:center;gap:8px;justify-content:center;
+  border-style:dashed;color:var(--tx3);background:transparent;
+}
+.slotcard.add:hover{color:var(--cyan);border-color:var(--cyan)}
+.slotcard.add .slot-kind{color:inherit}
 
 /* ---------- app layout with bottom bar ---------- */
 .app{

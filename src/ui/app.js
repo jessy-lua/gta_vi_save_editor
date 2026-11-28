@@ -11,9 +11,13 @@ import { createInspector } from './render/inspector.js';
 import { renderSections, initHashLab } from './render/rail.js';
 import { toast, openModal, closeModal, setFileChip, updateStatus, esc } from './ui.js';
 import { openFile, saveFile, pickDirectory, writeVictoryVersion, listVersions, detectVictoryContext, platform } from '../platform/files.js';
+import { sha256Hex } from '../core/bytes.js';
 
 export function createApp({ codec }) {
+  // Multiple saves can be open at once — one slot-strip tab each, with the
+  // whole edit session (undo stack, pending edits, view state) kept per tab.
   const state = {
+    sessions: [],
     session: null,
     section: 'welcome',
     tree: null,
@@ -22,6 +26,7 @@ export function createApp({ codec }) {
     raw: null,
     inspector: createInspector()
   };
+  let tabCounter = 0;
 
   const actions = {
     toast,
@@ -73,28 +78,59 @@ export function createApp({ codec }) {
 
   function openBytes(name, bytes, picked = null) {
     try {
+      // Re-opening the identical file activates its existing tab.
+      const fingerprint = name + ':' + sha256Hex(bytes);
+      const existing = state.sessions.find(s => s.fingerprint === fingerprint);
+      if (existing) {
+        activate(existing);
+        toast(`${existing.meta.slot} “${existing.meta.title}” is already open.`, 'info');
+        return;
+      }
       const session = createSession({ name, bytes, container: picked?.container ?? null, codec });
       session.picked = picked;
-      state.session = session;
-      state.tree = createTree(session, actions);
-      state.hex = createHex(session);
-      state.changes = createChanges(session, actions);
-      state.raw = createRaw(session, actions);
-      const sections = sessionSections(session);
-      state.section = sections[0].id;
-      setFileChip(name, describeChip(session), true);
-      updateStatus({
-        mode: session.kind.toUpperCase(),
-        format: session.kind === 'jsav' ? 'indexed JSAV v3' : session.kind === 'story' ? 'ASAV story slot' : session.kind === 'settings' ? 'ASAV settings profile' : 'ASAV player profile',
-        region: '—',
-        nodes: countNodes(session)
-      });
-      renderAll();
+      session.tabId = ++tabCounter;
+      session.fingerprint = fingerprint;
+      state.sessions.push(session);
+      activate(session);
       toast(`Loaded ${name} — ${session.meta.slot} “${session.meta.title}”`, 'success');
       void labelFor;
     } catch (e) {
       toast(e.message, 'danger');
     }
+  }
+
+  /** Lazily create this session's view objects (tree state, hex pager, …). */
+  function ensureViews(session) {
+    if (!session.views) {
+      session.views = {
+        tree: createTree(session, actions),
+        hex: createHex(session),
+        changes: createChanges(session, actions),
+        raw: createRaw(session, actions)
+      };
+    }
+    return session.views;
+  }
+
+  /** Make a tab active: swap the session, its views and its last section. */
+  function activate(session) {
+    const views = ensureViews(session);
+    state.session = session;
+    state.tree = views.tree;
+    state.hex = views.hex;
+    state.changes = views.changes;
+    state.raw = views.raw;
+    const sections = sessionSections(session);
+    if (!sections.some(x => x.id === session.section)) session.section = sections[0].id;
+    state.section = session.section;
+    setFileChip(session.name, describeChip(session), true);
+    updateStatus({
+      mode: session.kind.toUpperCase(),
+      format: session.kind === 'jsav' ? 'indexed JSAV v3' : session.kind === 'story' ? 'ASAV story slot' : session.kind === 'settings' ? 'ASAV settings profile' : 'ASAV player profile',
+      region: '—',
+      nodes: countNodes(session)
+    });
+    renderAll();
   }
 
   function describeChip(session) {
@@ -143,14 +179,72 @@ export function createApp({ codec }) {
 
   function renderSlotStrip() {
     const strip = document.querySelector('#slotStrip');
-    const s = state.session;
-    if (!s) { strip.innerHTML = ''; return; }
-    strip.innerHTML = `
-      <button class="slotcard on">
+    const cards = state.sessions.map(s => {
+      const active = s === state.session;
+      return `
+      <div class="slotcard ${active ? 'on' : 'inactive'}" data-tab="${s.tabId}" role="tab" aria-selected="${active}" tabindex="0">
+        <button class="tabclose" data-close-tab="${s.tabId}" aria-label="Close ${esc(s.name)}"><svg class="ic sm"><use href="#i-x"/></svg></button>
         <span class="slot-kind">${esc(kindLabel(s))}</span>
         <span class="slot-title">${esc(s.displayMeta?.().title || s.name)}</span>
         <span class="slot-sub">${esc(s.meta.slot)} · ${esc(s.name)}</span>
+        ${s.dirty ? '<span class="tabdirty" title="Unsaved edits"></span>' : ''}
+      </div>`;
+    }).join('');
+    strip.innerHTML = cards + `
+      <button class="slotcard add" data-add-tab aria-label="Open another save">
+        <svg class="ic"><use href="#i-plus"/></svg><span class="slot-kind">Open save</span>
       </button>`;
+
+    for (const card of strip.querySelectorAll('[data-tab]')) {
+      const target = state.sessions.find(s => String(s.tabId) === card.dataset.tab);
+      card.addEventListener('click', e => {
+        if (e.target.closest('[data-close-tab]')) return;
+        if (target && target !== state.session) activate(target);
+      });
+      card.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && target && target !== state.session) {
+          e.preventDefault();
+          activate(target);
+        }
+      });
+    }
+    const addBtn = strip.querySelector('[data-add-tab]');
+    if (addBtn) addBtn.addEventListener('click', () => actions.openFile());
+    for (const btn of strip.querySelectorAll('[data-close-tab]')) {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        closeSession(state.sessions.find(s => String(s.tabId) === btn.dataset.closeTab));
+      });
+    }
+  }
+
+  /** Close a tab. Unsaved edits ask for confirmation first. */
+  function closeSession(session) {
+    if (!session) return;
+    const finish = () => {
+      const at = state.sessions.indexOf(session);
+      state.sessions.splice(at, 1);
+      if (state.session === session) {
+        const neighbour = state.sessions[Math.min(at, state.sessions.length - 1)] ?? null;
+        if (neighbour) activate(neighbour);
+        else { state.session = null; state.section = 'welcome'; renderAll(); }
+      } else {
+        renderSlotStrip();
+      }
+      toast(`Closed ${session.meta.slot} “${session.meta.title}”.`, 'info');
+    };
+    if (!session.dirty) return finish();
+    openModal(`
+      <div class="m-h"><svg class="ic"><use href="#i-alert"/></svg><h3>CLOSE TAB</h3>
+        <button class="icbtn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="m-b"><p style="color:var(--tx2)">${session.editCount} unsaved edit${session.editCount === 1 ? '' : 's'} on
+        ${esc(session.meta.slot)} “${esc(session.meta.title)}”. Closing the tab discards them.</p></div>
+      <div class="m-f">
+        <button class="btn" data-close>Cancel</button>
+        <button class="btn danger" id="tabCloseYes">Discard and close</button>
+      </div>`);
+    document.querySelector('#modalBox [data-close]').addEventListener('click', closeModal);
+    document.querySelector('#tabCloseYes').addEventListener('click', () => { closeModal(); finish(); });
   }
 
   function kindLabel(session) {
@@ -196,6 +290,7 @@ export function createApp({ codec }) {
 
   function showSection(id) {
     state.section = id;
+    if (state.session) state.session.section = id;
     renderRail();
     renderSectionView();
   }
@@ -346,7 +441,8 @@ export function createApp({ codec }) {
     acceptSaved(sealed);
   }
 
-  /** After a successful save the sealed bytes become the new baseline. */
+  /** After a successful save the sealed bytes become the new baseline. The
+   * replacement stays at the same tab position and stays active. */
   function acceptSaved(sealed) {
     const s = state.session;
     const session = createSession({
@@ -363,15 +459,13 @@ export function createApp({ codec }) {
     session.sourceRepresentation = s.sourceRepresentation;
     session.uploadName = s.uploadName;
     session.picked = s.picked;
-    state.session = session;
-    state.tree = createTree(session, actions);
-    state.hex = createHex(session);
-    state.changes = createChanges(session, actions);
-    state.raw = createRaw(session, actions);
-    const sections = sessionSections(session);
-    if (!sections.some(x => x.id === state.section)) state.section = sections[0].id;
-    updateStatus({ mode: session.kind.toUpperCase(), nodes: countNodes(session) });
-    refresh(true);
+    session.tabId = s.tabId;
+    session.fingerprint = s.name + ':' + sha256Hex(sealed.data);
+    session.section = s.section;
+    const at = state.sessions.indexOf(s);
+    if (at >= 0) state.sessions[at] = session;
+    else state.sessions.push(session);
+    activate(session);
   }
 
   async function nextVersionName(folderPath) {
