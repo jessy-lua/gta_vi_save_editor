@@ -1,0 +1,435 @@
+// App orchestration: session lifecycle, section navigation, the save
+// pipeline and the action bar.
+
+import { createSession, labelFor } from './session.js';
+import { sessionSections, renderSection } from './render/sections.js';
+import { createTree } from './render/tree.js';
+import { createHex } from './render/hex.js';
+import { createChanges, reportText } from './render/changes.js';
+import { createRaw } from './render/raw.js';
+import { createInspector } from './render/inspector.js';
+import { renderSections, initHashLab } from './render/rail.js';
+import { toast, openModal, closeModal, setFileChip, updateStatus, esc } from './ui.js';
+import { openFile, saveFile, pickDirectory, writeVictoryVersion, listVersions, platform } from '../platform/files.js';
+
+export function createApp({ codec }) {
+  const state = {
+    session: null,
+    section: 'welcome',
+    tree: null,
+    hex: null,
+    changes: null,
+    raw: null,
+    inspector: createInspector()
+  };
+
+  const actions = {
+    toast,
+    openFile: () => loadFromPicker(),
+    editField: (id, value) => { state.session.editField(id, value); refresh(true); },
+    editNumber: (path, value) => { state.session.editNumber(path, value); refresh(true); },
+    editLeaf: (path, raw) => { state.session.editLeaf(path, raw); refresh(true); },
+    editMeta: (id, value) => { state.session.editMeta(id, value); refresh(true); },
+    applyRawJson: text => { state.session.applyRawJson(text); refresh(true); },
+    revert: id => { state.session.revert(id); refresh(true); },
+    revertAll: () => { state.session.revertAll(); refresh(true); },
+    undo: () => { if (state.session?.undo()) refresh(true); },
+    redo: () => { if (state.session?.redo()) refresh(true); },
+    showSection: id => showSection(id),
+    inspect: node => inspectNode(node),
+    exportReport: () => exportReport(),
+    collectHashes: () => collectHashes(),
+    renderTree: view => { state.tree.renderInto(view); },
+    renderHex: view => { state.hex.render(view); },
+    renderChanges: view => { state.changes.render(view); },
+    renderRaw: view => { state.raw.render(view); }
+  };
+
+  initHashLab(actions);
+  wireChrome();
+
+  // ------------------------------------------------------------ loading
+
+  async function loadFromPicker() {
+    const picked = await openFile(['.viss', '.asav', '.jsav']);
+    if (!picked) return;
+    openBytes(picked.name, picked.bytes, picked);
+  }
+
+  function openBytes(name, bytes, picked = null) {
+    try {
+      const session = createSession({ name, bytes, codec });
+      session.picked = picked;
+      state.session = session;
+      state.tree = createTree(session, actions);
+      state.hex = createHex(session);
+      state.changes = createChanges(session, actions);
+      state.raw = createRaw(session, actions);
+      const sections = sessionSections(session);
+      state.section = sections[0].id;
+      setFileChip(name, describeChip(session), true);
+      updateStatus({
+        mode: session.kind.toUpperCase(),
+        format: session.kind === 'jsav' ? 'indexed JSAV v3' : session.kind === 'story' ? 'ASAV story slot' : session.kind === 'settings' ? 'ASAV settings profile' : 'ASAV player profile',
+        region: '—',
+        nodes: countNodes(session)
+      });
+      renderAll();
+      toast(`Loaded ${name} — ${session.meta.slot} “${session.meta.title}”`, 'success');
+      void labelFor;
+    } catch (e) {
+      toast(e.message, 'danger');
+    }
+  }
+
+  function describeChip(session) {
+    const size = (session.bytes.length / 1024).toFixed(0) + ' KB';
+    return `${session.meta.slot} · ${size}${session.dirty ? ' · edited' : ''}`;
+  }
+
+  function countNodes(session) {
+    if (session.kind === 'story' || session.kind === 'jsav') {
+      return session.doc.numbers.size + session.doc.entries.length;
+    }
+    if (session.kind === 'settings') return session.doc.ids().length;
+    return 0;
+  }
+
+  // drag & drop
+  window.addEventListener('dragover', e => { e.preventDefault(); document.querySelector('#dropZone').classList.add('on'); });
+  window.addEventListener('dragleave', e => { if (e.relatedTarget === null) document.querySelector('#dropZone').classList.remove('on'); });
+  window.addEventListener('drop', async e => {
+    e.preventDefault();
+    document.querySelector('#dropZone').classList.remove('on');
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    openBytes(file.name, new Uint8Array(await file.arrayBuffer()), { name: file.name });
+  });
+
+  // ------------------------------------------------------------ sections
+
+  function renderAll() {
+    renderSlotStrip();
+    renderRail();
+    renderSectionView();
+    renderActionBar();
+  }
+
+  function refresh(structural) {
+    if (!state.session) return;
+    renderRail();
+    renderSectionView();
+    renderActionBar();
+    setFileChip(state.session.name, describeChip(state.session), true);
+    if (structural) updateStatus({ nodes: countNodes(state.session) });
+    updateStatus({ changes: state.session.editCount });
+  }
+
+  function renderSlotStrip() {
+    const strip = document.querySelector('#slotStrip');
+    const s = state.session;
+    if (!s) { strip.innerHTML = ''; return; }
+    strip.innerHTML = `
+      <button class="slotcard on">
+        <span class="slot-kind">${esc(kindLabel(s))}</span>
+        <span class="slot-title">${esc(s.meta.title || s.name)}</span>
+        <span class="slot-sub">${esc(s.meta.slot)} · ${esc(s.name)}</span>
+      </button>`;
+  }
+
+  function kindLabel(session) {
+    return {
+      story: session.meta.slot === 'SARC0015' ? 'Autosave' : 'Manual save',
+      settings: 'Settings profile',
+      player: 'Player profile',
+      jsav: 'Decoded save'
+    }[session.kind];
+  }
+
+  function renderRail() {
+    const s = state.session;
+    const sections = sessionSections(s);
+    const counts = {};
+    if (s) {
+      const changes = s.changes();
+      for (const c of changes) {
+        const where = c.label ? 'money' : null;
+        void where;
+      }
+      counts.changes = s.editCount;
+      for (const sec of sections) {
+        if (sec.id === 'changes') sec.count = s.editCount;
+        else if (sec.id === 'money' || sec.id === 'world' || sec.id === 'ammo') {
+          sec.count = s.changes().filter(c => c.label && sectionOfField(c.label) === sec.id).length;
+        }
+      }
+    }
+    renderSections(document, sections, state.section, Object.fromEntries(sections.map(x => [x.id, x.count])), actions);
+  }
+
+  function sectionOfField(label) {
+    if (label === 'stash' || label === 'cash') return 'money';
+    if (label.startsWith('clock') || label.startsWith('checkpoint')) return 'world';
+    if (label.startsWith('item.')) return 'ammo';
+    return null;
+  }
+
+  function renderSectionView() {
+    renderSection(document, state.session, state.section, actions);
+  }
+
+  function showSection(id) {
+    state.section = id;
+    renderRail();
+    renderSectionView();
+  }
+
+  // ---------------------------------------------------------- action bar
+
+  function renderActionBar() {
+    const s = state.session;
+    const title = document.querySelector('#abTitle');
+    const sub = document.querySelector('#abSub');
+    const save = document.querySelector('#btnSave');
+    const review = document.querySelector('#btnReview');
+    const discard = document.querySelector('#btnDiscard');
+    const ping = save.querySelector('.ping');
+    if (!s) {
+      title.textContent = 'Nothing loaded';
+      title.classList.remove('dirty');
+      sub.textContent = 'Open a story slot, a .viss archive or a raw .asav — everything stays local.';
+      save.disabled = review.disabled = discard.disabled = true;
+      if (ping) ping.hidden = true;
+      return;
+    }
+    const n = s.editCount;
+    title.textContent = n ? `${n} change${n === 1 ? '' : 's'} not saved yet` : 'No pending changes';
+    title.classList.toggle('dirty', n > 0);
+    sub.textContent = `${s.meta.slot} — saving re-encodes and re-signs the save locally.`;
+    save.disabled = n === 0;
+    review.disabled = n === 0;
+    discard.disabled = n === 0;
+    if (ping) { ping.hidden = n === 0; ping.textContent = n; }
+    updateStatus({ changes: n });
+  }
+
+  // ------------------------------------------------------------ inspector
+
+  function inspectNode(node) {
+    const s = state.session;
+    let context = {};
+    if (node.kind === 'leaf') {
+      if (s.kind === 'settings') {
+        const leaf = s.leafAt(node.path);
+        context = {
+          edited: leaf.edited,
+          before: leaf.edited ? leaf.prev : null,
+          after: leaf.edited ? leaf.raw : null,
+          valueHtml: `<div class="fld"><label>VALUE</label>
+            <input class="inp" id="inspValue" value="${esc(leaf.raw)}" spellcheck="false"></div>
+            <div class="insp-acts"><button class="btn sm primary" data-insp="apply">Apply</button>
+            ${leaf.edited ? '<button class="btn sm" data-insp="revert">Revert</button>' : ''}</div>`,
+          size: leaf.raw.length
+        };
+      } else {
+        const v = rawOf(node.path);
+        context = {
+          valueHtml: `<dl class="meta-grid"><dt>Type</dt><dd>${esc(typeof v)}</dd><dt>Value</dt><dd>${esc(String(v))}</dd></dl>
+            ${typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? '<div class="insp-acts"><span class="hint">Editable in the tree — nonnegative integers patch the encrypted body safely.</span></div>' : typeof v !== 'number' ? '<span class="hint">This value is part of the encrypted body and stays read-only.</span>' : ''}`
+        };
+      }
+    }
+    state.inspector.render(node, {
+      ...context,
+      onCrumb: i => { /* focus that ancestor in the tree later */ void i; },
+      onAction: (act) => {
+        if (act === 'apply') {
+          const input = document.querySelector('#inspValue');
+          try {
+            actions.editLeaf(node.path, input.value.trim());
+            toast('Applied.', 'success');
+          } catch (e) { toast(e.message, 'warn'); }
+        } else if (act === 'revert') {
+          actions.revert(JSON.stringify(node.path));
+        }
+      }
+    });
+  }
+
+  function rawOf(path) {
+    let cur = state.session.kind === 'settings' ? null : state.session.doc.root;
+    for (const k of path) cur = cur?.[k];
+    return cur;
+  }
+
+  // ------------------------------------------------------------- saving
+
+  async function doSave() {
+    const s = state.session;
+    if (!s || !s.dirty) return;
+    try {
+      const sealed = await s.seal();
+      await offerDestination(sealed);
+    } catch (e) {
+      toast(e.message, 'danger');
+    }
+  }
+
+  async function offerDestination(sealed) {
+    const s = state.session;
+    const canWriteFolder = s.container?.folder || platform === 'electron';
+    const ext = s.kind === 'jsav' ? 'jsav' : 'asav';
+    const base = s.meta.slot || 'save';
+    const rows = [];
+    if (canWriteFolder) {
+      rows.push({ id: 'victory', label: 'Write new version folder', note: 'Creates v' + 'N+1 beside the latest version — the original is never touched.' });
+    }
+    rows.push({ id: 'viss', label: 'Save .viss archive', note: 'Portable backup with manifest, blobs and checksum.' });
+    rows.push({ id: 'asav', label: `Export .${ext}`, note: 'Single data block.' });
+
+    openModal(`
+      <div class="m-h"><svg class="ic"><use href="#i-save"/></svg><h3>SAVE EDITS</h3>
+        <button class="icbtn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="m-b">
+        <div class="exp-stats"><span><b>${sealed.changes.length}</b> edits</span><span><b>${(sealed.data.length / 1024).toFixed(1)} KB</b> sealed</span></div>
+        ${rows.map(r => `
+          <label class="checkline"><input type="radio" name="dest" value="${r.id}" ${r.id === (canWriteFolder ? 'victory' : 'viss') ? 'checked' : ''}>
+            <span><b>${r.label}</b> — ${r.note}</span></label>`).join('')}
+      </div>
+      <div class="m-f">
+        <button class="btn" data-close>Cancel</button>
+        <button class="btn primary" id="destGo">Continue</button>
+      </div>`);
+
+    document.querySelector('#modalBox [data-close]').addEventListener('click', closeModal);
+    document.querySelector('#destGo').addEventListener('click', async () => {
+      const choice = document.querySelector('#modalBox input[name=dest]:checked').value;
+      closeModal();
+      try {
+        if (choice === 'victory') await saveVictory(sealed);
+        else if (choice === 'viss') await exportFile(base + '.edited.viss', s.exportViss(sealed.data));
+        else await exportFile(base + '.edited.' + ext, sealed.data);
+      } catch (e) {
+        toast(e.message, 'danger');
+      }
+    });
+  }
+
+  async function saveVictory(sealed) {
+    const s = state.session;
+    const files = s.victoryFiles(sealed.data, sealed.head);
+    if (s.container?.folder) {
+      // Electron: slot folder path → compute next version server-side.
+      const version = await nextVersionName(s.container.folder);
+      await writeVictoryVersion(s.container.folder, { versionName: version, files: files.files ?? files });
+      toast(`Wrote ${s.meta.slot} ${version} — verified on write.`, 'success');
+      return;
+    }
+    // Web: pick the slot folder, then write vN+1 inside it.
+    const dir = await pickDirectory();
+    if (!dir) return;
+    const version = await nextVersionHandle(dir);
+    await writeVictoryVersion(dir, { versionName: version, files: files.files ?? files });
+    toast(`Wrote ${s.meta.slot} ${version}.`, 'success');
+  }
+
+  async function nextVersionName(folderPath) {
+    const versions = (await listVersions(folderPath)) ?? [];
+    return bumpVersion(versions);
+  }
+
+  async function nextVersionHandle(dir) {
+    const versions = [];
+    for await (const [name] of dir.entries()) {
+      if (/^v[1-9]\d*$/.test(name)) versions.push(name);
+    }
+    return bumpVersion(versions);
+  }
+
+  function bumpVersion(versions) {
+    const max = versions.reduce((m, v) => Math.max(m, Number(v.slice(1))), 0);
+    return 'v' + (max + 1);
+  }
+
+  async function exportFile(name, bytesPromise) {
+    const bytes = await bytesPromise;
+    const ok = await saveFile(name, bytes);
+    toast(ok ? `Saved ${name}.` : 'Save cancelled.', ok ? 'success' : 'info');
+  }
+
+  function exportReport() {
+    exportFile(state.session.meta.slot + '.report.txt', reportText(state.session));
+  }
+
+  function collectHashes() {
+    const s = state.session;
+    if (!s) return [];
+    if (s.kind === 'settings') return s.doc.ids().map(k => k.replace(/^\$?0x/, ''));
+    if (s.kind === 'story' || s.kind === 'jsav') {
+      const out = new Set();
+      (function walk(node, depth) {
+        if (!node || typeof node !== 'object' || depth > 6) return;
+        for (const [k, v] of Object.entries(node)) {
+          const id = k.replace(/^\$?0x/, '');
+          if (/^[0-9a-f]{8}$/.test(id)) out.add(id);
+          walk(v, depth + 1);
+        }
+      })(s.doc.root, 0);
+      return [...out];
+    }
+    return [];
+  }
+
+  // ------------------------------------------------------------- chrome
+
+  function wireChrome() {
+    document.querySelector('#btnOpen').addEventListener('click', () => loadFromPicker());
+    document.querySelector('#btnSave').addEventListener('click', () => doSave());
+    document.querySelector('#btnReview').addEventListener('click', () => showSection('changes'));
+    document.querySelector('#btnDiscard').addEventListener('click', () => { actions.revertAll(); toast('All edits reverted.', 'info'); });
+    document.querySelector('#btnUndo').addEventListener('click', () => actions.undo());
+    document.querySelector('#btnRedo').addEventListener('click', () => actions.redo());
+    document.querySelector('#btnIntel').addEventListener('click', () => showIntel());
+    document.querySelector('#btnRail').addEventListener('click', () => document.querySelector('#rail').classList.toggle('open'));
+    document.querySelector('#btnInspector').addEventListener('click', () => document.querySelector('#inspector').classList.toggle('open'));
+    document.querySelector('#btnInspClose').addEventListener('click', () => document.querySelector('#inspector').classList.remove('open'));
+    document.querySelector('#modalScrim').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+    document.addEventListener('keydown', e => {
+      if (e.target.matches('input,textarea,select')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        e.shiftKey ? actions.redo() : actions.undo();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); doSave(); }
+      if (e.key === '/') { e.preventDefault(); document.querySelector('#treeSearch')?.focus(); }
+    });
+  }
+
+  function showIntel() {
+    openModal(`
+      <div class="m-h"><svg class="ic"><use href="#i-info"/></svg><h3>FORMAT INTEL</h3>
+        <button class="icbtn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="m-b intel-sec">
+        <h4>VICTORY SLOT</h4>
+        <p>Native container: <code>SARCnnnn~hash\\vN\\</code> with <code>manifest</code>, <code>0</code> (ASAV data) and <code>1</code> (296-byte header). Saves always write a <b>new version folder</b> — the original stays untouched.</p>
+        <h4>STORY PAYLOAD</h4>
+        <p>Protection (16-byte table block cipher in counter mode) → LZ4 block → indexed JSAV v3 document. A 32-byte integrity trailer signs the sealed block. All codec tables ship with the app.</p>
+        <h4>.VISS ARCHIVE</h4>
+        <p>Portable StorySave archive: manifest + blobs + SHA-256. Use it to move a save between machines or to keep verified backups.</p>
+        <h4>SETTINGS PROFILE</h4>
+        <p>Plain JSON under an ASAV header; edits keep the exact byte length by balancing whitespace, so container sizes never change.</p>
+        <h4>SIGNATURES</h4>
+        <p>The 296-byte Save Game Header carries two Jenkins one-at-a-time hashes (signed-char variant). Both are recomputed on every save; the game refuses saves that fail them.</p>
+      </div>
+      <div class="m-f"><button class="btn primary" data-close>Got it</button></div>`);
+    document.querySelector('#modalBox [data-close]').addEventListener('click', closeModal);
+  }
+
+  // first paint
+  renderAll();
+
+  return { openBytes, state };
+}
+
+// page-level helpers
+void esc;

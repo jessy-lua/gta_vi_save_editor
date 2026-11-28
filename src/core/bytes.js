@@ -25,7 +25,7 @@ export function hex(data) {
 }
 
 export function unhex(str) {
-  const clean = String(str).replace(/[^0-9a-fA-F]/g, '');
+  const clean = String(str).trim().replace(/^0x/i, '').replace(/[^0-9a-fA-F]/g, '');
   const out = new Uint8Array(clean.length >> 1);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
   return out;
@@ -129,7 +129,7 @@ function rotr(x, n) {
 export function sha256(data) {
   const bytes = view(data);
   const bitLen = bytes.length * 8;
-  const paddedLen = (((bytes.length + 9) >> 6) + 1) << 6;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
   const buf = new Uint8Array(paddedLen);
   buf.set(bytes);
   buf[bytes.length] = 0x80;

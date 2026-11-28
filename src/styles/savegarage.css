@@ -1,0 +1,97 @@
+/* ViceForge save-garage structure: slot strip, section rows, action bar.
+   Visual language stays with the approved ViceForge design tokens. */
+
+/* ---------- slot strip ---------- */
+.slotstrip{
+  position:sticky;top:var(--hh);z-index:30;display:flex;gap:10px;align-items:stretch;
+  padding:10px 18px;overflow-x:auto;scrollbar-width:none;
+  background:linear-gradient(rgba(11,7,22,.92),rgba(11,7,22,.78));
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+}
+.slotstrip::-webkit-scrollbar{display:none}
+.slotstrip:empty{display:none}
+.slotcard{
+  display:flex;flex-direction:column;gap:2px;justify-content:center;min-width:200px;
+  padding:9px 16px;border-radius:12px;border:1px solid var(--line2);cursor:pointer;
+  background:var(--sf2);text-align:left;color:var(--tx);font-family:var(--body);
+  transition:border-color .15s,transform .15s,box-shadow .2s;
+}
+.slotcard:hover{transform:translateY(-1px);border-color:var(--cyan)}
+.slotcard .slot-kind{font-size:10.5px;color:var(--tx3);letter-spacing:.06em}
+.slotcard .slot-title{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.slotcard.on{border-color:var(--mag);box-shadow:0 0 0 1px var(--mag),0 4px 18px rgba(255,46,136,.22)}
+.slotcard.on .slot-kind{color:#ff8fc0}
+.slotcard .slot-sub{font-family:var(--mono);font-size:10px;color:var(--tx3)}
+
+/* ---------- app layout with bottom bar ---------- */
+.app{
+  padding-bottom:calc(var(--ab) + 14px);
+}
+:root{--ab:78px}
+
+/* ---------- save-garage style section rows ---------- */
+.sec-head{display:flex;align-items:baseline;gap:14px;margin:6px 2px 4px}
+.sec-head h2{font-family:var(--disp);font-size:24px;font-weight:900;letter-spacing:.02em;
+  background:var(--grad-sun);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sec-head .tested{margin-left:auto;font-size:12.5px;color:var(--green);display:flex;gap:7px;align-items:center}
+.sec-head .tested i{width:12px;height:12px;border-radius:3px;background:var(--green);display:inline-block;box-shadow:0 0 8px var(--green)}
+.sec-desc{color:var(--tx2);font-size:14px;line-height:1.55;margin:2px 2px 18px;max-width:70ch}
+.sec-rule{height:1px;background:var(--line);margin:6px 0}
+
+.srow{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(300px,1fr);gap:14px 28px;
+  padding:20px 6px;border-bottom:1px solid rgba(190,160,255,.09);align-items:center}
+.srow:last-child{border-bottom:none}
+.srow-label{font-weight:700;font-size:16px;color:var(--tx)}
+.srow-desc{color:var(--tx3);font-size:13px;margin-top:5px;line-height:1.5;max-width:44ch}
+.srow-edit{display:flex;flex-direction:column;gap:6px}
+.srow-edit label{font-size:12px;color:var(--tx3)}
+.srow-line{display:flex;gap:10px;align-items:center}
+.svalue{
+  flex:1;max-width:230px;background:#140b2b;border:1.5px solid var(--line2);border-radius:11px;
+  color:var(--green);font-family:var(--mono);font-size:17px;font-weight:600;
+  padding:10px 14px;text-align:left;transition:border-color .15s,box-shadow .15s;
+}
+.svalue:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,228,255,.14)}
+.svalue.small{font-size:14px;padding:8px 12px;max-width:130px}
+.svalue.modified{border-color:var(--amber);box-shadow:0 0 12px rgba(255,176,32,.18)}
+.svalue.modified:focus{border-color:var(--amber)}
+.svalue.shake{animation:shake .4s}
+.swas{font-size:12px;color:var(--amber);min-height:16px}
+.srow .btn.max{padding:10px 16px;border-radius:11px}
+.scallout{grid-column:2;display:flex;gap:9px;align-items:flex-start;margin-top:-6px;
+  padding:10px 13px;border-radius:10px;background:rgba(255,176,32,.1);border:1px solid rgba(255,176,32,.35);
+  color:#ffd9a0;font-size:12.5px;line-height:1.5}
+.scallout .ic{color:var(--amber);margin-top:2px;flex:none}
+.scallout.ok{background:rgba(61,255,154,.07);border-color:rgba(61,255,154,.3);color:#baffd9}
+.scallout.ok .ic{color:var(--green)}
+.sname{font-size:12px;color:var(--tx3);margin-top:4px}
+.sname b{color:var(--teal)}
+
+/* money quick chips inside a row */
+.qchips{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap}
+
+/* section scaffolding for tool views (tree/hex/changes/raw) reuse .card */
+
+/* ---------- action bar ---------- */
+.actionbar{
+  position:fixed;left:0;right:0;bottom:0;height:var(--ab);z-index:60;
+  display:flex;align-items:center;gap:18px;padding:0 20px;
+  background:rgba(12,7,24,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+}
+.actionbar::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--grad-vice);opacity:.55}
+.ab-status{display:flex;align-items:center;gap:12px;min-width:0;flex:1;font-family:var(--mono);font-size:11px;color:var(--tx3)}
+.ab-status b{color:var(--cyan)}
+.ab-title{font-family:var(--body);font-weight:700;font-size:14.5px;color:var(--tx);white-space:nowrap}
+.ab-title.dirty{color:var(--amber)}
+.ab-sub{font-family:var(--body);color:var(--tx3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-actions{display:flex;gap:9px;flex:none}
+#btnSave .ping{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+  background:var(--amber);color:#3a2400;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+
+/* responsive */
+@media(max-width:900px){
+  .srow{grid-template-columns:1fr}
+  .scallout{grid-column:1}
+  .slotcard{min-width:150px}
+  .slotcard .slot-title{max-width:150px}
+}

@@ -1,0 +1,86 @@
+/* ViceForge base: tokens, chrome, buttons — ported from the approved design. */
+:root{
+  --hh:64px; --sb:34px;
+  --bg0:#0b0716; --bg1:#120a24; --sf:#1a1033; --sf2:#221543; --sf3:#2b1b52;
+  --line:rgba(190,160,255,.14); --line2:rgba(190,160,255,.26);
+  --mag:#ff2e88; --cyan:#22e4ff; --amber:#ffb020; --green:#3dff9a; --red:#ff4d5e; --blue:#5b8cff; --teal:#2ff0c3; --violet:#a06bff;
+  --tx:#f2ecff; --tx2:#b9aede; --tx3:#8f86b8; --dim:#6c6394;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  --disp:'Unbounded','Archivo Black',system-ui,sans-serif;
+  --body:'Space Grotesk',system-ui,-apple-system,sans-serif;
+  --grad-sun:linear-gradient(100deg,#ff2e88,#ff6a3d 55%,#ffb020);
+  --grad-vice:linear-gradient(100deg,#22e4ff,#a06bff 55%,#ff2e88);
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-color:#7a3fd1 #14092b;scrollbar-width:thin}
+body{
+  font-family:var(--body);background:var(--bg0);color:var(--tx);
+  min-height:100vh;overflow-x:hidden;font-size:15px;line-height:1.45;
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#14092b}
+::-webkit-scrollbar-thumb{background:linear-gradient(#a06bff,#ff2e88);border-radius:8px;border:2px solid #14092b}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(#22e4ff,#ff2e88)}
+::-webkit-scrollbar-corner{background:#14092b}
+::selection{background:rgba(255,46,136,.4)}
+
+/* ---------- ambient background ---------- */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(110px);opacity:.32;will-change:transform}
+.blob.b1{width:56vw;height:56vw;left:-16vw;top:-22vw;background:radial-gradient(circle,#ff2e88,transparent 65%);animation:drift1 46s ease-in-out infinite alternate}
+.blob.b2{width:48vw;height:48vw;right:-14vw;bottom:-20vw;background:radial-gradient(circle,#22e4ff,transparent 65%);animation:drift2 52s ease-in-out infinite alternate}
+.blob.b3{width:34vw;height:34vw;left:34vw;top:30vh;background:radial-gradient(circle,#7a3fd1,transparent 65%);opacity:.24;animation:drift1 60s ease-in-out infinite alternate-reverse}
+@keyframes drift1{to{transform:translate(9vw,7vh) scale(1.12)}}
+@keyframes drift2{to{transform:translate(-8vw,-6vh) scale(.92)}}
+.grain{position:fixed;inset:-50%;z-index:1;pointer-events:none;opacity:.055;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain 7s steps(8) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-4%,3%)}50%{transform:translate(3%,-4%)}75%{transform:translate(-2%,-2%)}100%{transform:translate(0,0)}}
+
+svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.sm{width:14px;height:14px}
+
+/* ---------- header ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;height:var(--hh);z-index:50;
+  display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:rgba(14,8,28,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+header::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--grad-vice);opacity:.7}
+.logo{display:flex;align-items:center;gap:11px;min-width:0}
+.logo .sun{width:36px;height:36px;flex:none;filter:drop-shadow(0 0 10px rgba(255,46,136,.55))}
+.logo h1{font-family:var(--disp);font-weight:900;font-size:17px;letter-spacing:.06em;
+  background:var(--grad-sun);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.logo small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.32em;color:var(--tx3);font-weight:400}
+.filechip{display:flex;align-items:center;gap:9px;margin-left:6px;padding:7px 13px;border:1px solid var(--line);
+  border-radius:999px;background:rgba(34,21,67,.6);min-width:0}
+.filechip .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber);flex:none}
+.filechip.binary .dot{background:var(--green);box-shadow:0 0 8px var(--green)}
+.filechip b{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.filechip span{font-family:var(--mono);font-size:10.5px;color:var(--tx3);white-space:nowrap}
+.hspace{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:11px;border:1px solid var(--line2);
+  background:var(--sf2);color:var(--tx);font-family:var(--body);font-weight:600;font-size:13.5px;cursor:pointer;
+  transition:transform .15s,box-shadow .2s,background .2s,border-color .2s;white-space:nowrap;position:relative}
+.btn:hover{transform:translateY(-1px);border-color:var(--cyan);box-shadow:0 4px 18px rgba(34,228,255,.18)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.btn.primary{background:var(--grad-sun);color:#21081f;border:none;box-shadow:0 4px 20px rgba(255,46,136,.35)}
+.btn.primary:hover{box-shadow:0 6px 26px rgba(255,106,61,.5)}
+.btn.danger{background:rgba(255,77,94,.14);border-color:rgba(255,77,94,.5);color:#ffb3ba}
+.btn.danger:hover{border-color:var(--red);box-shadow:0 4px 18px rgba(255,77,94,.25)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--tx2);padding:8px}
+.btn.ghost:hover{color:var(--cyan);background:rgba(34,228,255,.08);box-shadow:none}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:9px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn .ping{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+  background:var(--cyan);color:#082430;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 10px rgba(34,228,255,.7)}
+.icbtn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:none;
+  background:transparent;color:var(--tx3);cursor:pointer;transition:all .15s}
+.icbtn:hover{color:var(--cyan);background:rgba(34,228,255,.1)}
+.icbtn.danger:hover{color:var(--red);background:rgba(255,77,94,.12)}
+.icbtn:focus-visible{outline:2px solid var(--cyan)}
+#btnRail,#btnInspector{display:none}

@@ -26,3 +26,6 @@ Thumbs.db
 # Reference material — never committed
 /research/
 /references/
+
+# Local scratch (fixtures generated from a real save, oracle scripts)
+/work/
