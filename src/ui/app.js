@@ -10,7 +10,7 @@ import { createRaw } from './render/raw.js';
 import { createInspector } from './render/inspector.js';
 import { renderSections, initHashLab } from './render/rail.js';
 import { toast, openModal, closeModal, setFileChip, updateStatus, esc } from './ui.js';
-import { openFile, saveFile, pickDirectory, writeVictoryVersion, listVersions, platform } from '../platform/files.js';
+import { openFile, saveFile, pickDirectory, writeVictoryVersion, listVersions, detectVictoryContext, platform } from '../platform/files.js';
 
 export function createApp({ codec }) {
   const state = {
@@ -53,12 +53,27 @@ export function createApp({ codec }) {
   async function loadFromPicker() {
     const picked = await openFile(['.viss', '.asav', '.jsav']);
     if (!picked) return;
-    openBytes(picked.name, picked.bytes, picked);
+    let container = null;
+    if (picked.path) {
+      // Electron: a blob opened from a Victory version folder carries its
+      // slot with it — saves then go to a fresh vN+1 automatically.
+      const context = await detectVictoryContext(picked.path);
+      if (context) {
+        container = {
+          names: context.names,
+          head: context.head,
+          folder: context.slotDir,
+          versionDir: context.versionDir
+        };
+        picked.name = `${container.names?.[0] ?? picked.name}.asav`;
+      }
+    }
+    openBytes(picked.name, picked.bytes, { ...picked, container });
   }
 
   function openBytes(name, bytes, picked = null) {
     try {
-      const session = createSession({ name, bytes, codec });
+      const session = createSession({ name, bytes, container: picked?.container ?? null, codec });
       session.picked = picked;
       state.session = session;
       state.tree = createTree(session, actions);
@@ -117,6 +132,7 @@ export function createApp({ codec }) {
 
   function refresh(structural) {
     if (!state.session) return;
+    renderSlotStrip();
     renderRail();
     renderSectionView();
     renderActionBar();
@@ -132,7 +148,7 @@ export function createApp({ codec }) {
     strip.innerHTML = `
       <button class="slotcard on">
         <span class="slot-kind">${esc(kindLabel(s))}</span>
-        <span class="slot-title">${esc(s.meta.title || s.name)}</span>
+        <span class="slot-title">${esc(s.displayMeta?.().title || s.name)}</span>
         <span class="slot-sub">${esc(s.meta.slot)} · ${esc(s.name)}</span>
       </button>`;
   }
@@ -263,66 +279,38 @@ export function createApp({ codec }) {
   }
 
   // ------------------------------------------------------------- saving
+  //
+  // Saving keeps the representation the file arrived in — no format choice:
+  //   victory folder context (Electron)  → new vN+1 with 0 + 1 + manifest
+  //   .viss archive                      → re-encoded .viss
+  //   raw .asav                          → .asav (with a companion-header
+  //                                        warning: a slot's `1` must be
+  //                                        regenerated with the new block)
+  //   .jsav                              → re-encoded .jsav
 
   async function doSave() {
     const s = state.session;
     if (!s || !s.dirty) return;
     try {
       const sealed = await s.seal();
-      await offerDestination(sealed);
+      if (s.container?.folder) {
+        await saveVictory(sealed);
+        return;
+      }
+      await saveAsUploaded(sealed);
     } catch (e) {
       toast(e.message, 'danger');
     }
   }
 
-  async function offerDestination(sealed) {
-    const s = state.session;
-    const canWriteFolder = s.container?.folder || platform === 'electron';
-    const ext = s.kind === 'jsav' ? 'jsav' : 'asav';
-    const base = s.meta.slot || 'save';
-    const rows = [];
-    if (canWriteFolder) {
-      rows.push({ id: 'victory', label: 'Write new version folder', note: 'Creates v' + 'N+1 beside the latest version — the original is never touched.' });
-    }
-    rows.push({ id: 'viss', label: 'Save .viss archive', note: 'Portable backup with manifest, blobs and checksum.' });
-    rows.push({ id: 'asav', label: `Export .${ext}`, note: 'Single data block.' });
-
-    openModal(`
-      <div class="m-h"><svg class="ic"><use href="#i-save"/></svg><h3>SAVE EDITS</h3>
-        <button class="icbtn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
-      <div class="m-b">
-        <div class="exp-stats"><span><b>${sealed.changes.length}</b> edits</span><span><b>${(sealed.data.length / 1024).toFixed(1)} KB</b> sealed</span></div>
-        ${rows.map(r => `
-          <label class="checkline"><input type="radio" name="dest" value="${r.id}" ${r.id === (canWriteFolder ? 'victory' : 'viss') ? 'checked' : ''}>
-            <span><b>${r.label}</b> — ${r.note}</span></label>`).join('')}
-      </div>
-      <div class="m-f">
-        <button class="btn" data-close>Cancel</button>
-        <button class="btn primary" id="destGo">Continue</button>
-      </div>`);
-
-    document.querySelector('#modalBox [data-close]').addEventListener('click', closeModal);
-    document.querySelector('#destGo').addEventListener('click', async () => {
-      const choice = document.querySelector('#modalBox input[name=dest]:checked').value;
-      closeModal();
-      try {
-        if (choice === 'victory') await saveVictory(sealed);
-        else if (choice === 'viss') await exportFile(base + '.edited.viss', s.exportViss(sealed.data));
-        else await exportFile(base + '.edited.' + ext, sealed.data);
-      } catch (e) {
-        toast(e.message, 'danger');
-      }
-    });
-  }
-
   async function saveVictory(sealed) {
     const s = state.session;
-    const files = s.victoryFiles(sealed.data, sealed.head);
+    const files = s.victoryFiles(sealed.data);
     if (s.container?.folder) {
-      // Electron: slot folder path → compute next version server-side.
       const version = await nextVersionName(s.container.folder);
       await writeVictoryVersion(s.container.folder, { versionName: version, files: files.files ?? files });
-      toast(`Wrote ${s.meta.slot} ${version} — verified on write.`, 'success');
+      toast(`Saved ${s.displayMeta().slot} ${version} — new version folder, verified on write.`, 'success');
+      acceptSaved(sealed);
       return;
     }
     // Web: pick the slot folder, then write vN+1 inside it.
@@ -330,7 +318,65 @@ export function createApp({ codec }) {
     if (!dir) return;
     const version = await nextVersionHandle(dir);
     await writeVictoryVersion(dir, { versionName: version, files: files.files ?? files });
-    toast(`Wrote ${s.meta.slot} ${version}.`, 'success');
+    toast(`Saved ${s.displayMeta().slot} ${version}.`, 'success');
+    acceptSaved(sealed);
+  }
+
+  async function saveAsUploaded(sealed) {
+    const s = state.session;
+    const rep = s.sourceRepresentation;
+    const upload = s.uploadName || s.name;
+    if (rep === 'archive') {
+      await exportFile(suggestedName(upload, '.viss'), s.exportViss(sealed.data));
+    } else if (rep === 'jsav') {
+      await exportFile(suggestedName(upload, '.jsav'), sealed.data);
+    } else {
+      // raw ASAV (story, settings or player). Warn when a slot's companion
+      // header must be regenerated with the new block — a bare `0` alone
+      // leaves the version folder inconsistent.
+      if (s.kind === 'story') {
+        toast('Tip: a slot loads only with its regenerated 296-byte header. '
+          + 'Use the desktop app (writes vN+1 for you) or import the exported '
+          + 'block as a .viss archive.', 'info');
+      }
+      await exportFile(suggestedName(upload, '.asav'), sealed.data);
+    }
+    acceptSaved(sealed);
+  }
+
+  /** Suggested save name: original upload name, never a bare slot blob id. */
+  function suggestedName(uploadName, ext) {
+    const stem = uploadName.replace(/\.[^.]+$/, '').replace(/__BACKUP$/i, '');
+    const safe = /^(0|1|manifest)$/i.test(stem) ? stem + '.edited' : stem;
+    return safe + '.edited' + ext;
+  }
+
+  /** After a successful save the sealed bytes become the new baseline. */
+  function acceptSaved(sealed) {
+    const s = state.session;
+    const session = createSession({
+      name: s.name,
+      bytes: sealed.data,
+      container: {
+        names: s.names,
+        head: sealed.head ?? s.head,
+        folder: s.container?.folder ?? null,
+        versionDir: s.container?.versionDir ?? null
+      },
+      codec
+    });
+    session.sourceRepresentation = s.sourceRepresentation;
+    session.uploadName = s.uploadName;
+    session.picked = s.picked;
+    state.session = session;
+    state.tree = createTree(session, actions);
+    state.hex = createHex(session);
+    state.changes = createChanges(session, actions);
+    state.raw = createRaw(session, actions);
+    const sections = sessionSections(session);
+    if (!sections.some(x => x.id === state.section)) state.section = sections[0].id;
+    updateStatus({ mode: session.kind.toUpperCase(), nodes: countNodes(session) });
+    refresh(true);
   }
 
   async function nextVersionName(folderPath) {

@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('viceforge', {
   saveFile: (defaultName, bytes) => ipcRenderer.invoke('viceforge:saveFile', defaultName, bytes),
   pickDirectory: () => ipcRenderer.invoke('viceforge:pickDirectory'),
   listVersions: dirPath => ipcRenderer.invoke('viceforge:listVersions', dirPath),
-  writeVictoryVersion: (slotDir, plan) => ipcRenderer.invoke('viceforge:writeVictoryVersion', slotDir, plan)
+  writeVictoryVersion: (slotDir, plan) => ipcRenderer.invoke('viceforge:writeVictoryVersion', slotDir, plan),
+  readSlotContext: filePath => ipcRenderer.invoke('viceforge:readSlotContext', filePath)
 });

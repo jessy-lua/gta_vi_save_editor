@@ -108,6 +108,34 @@ ipcMain.handle('viceforge:writeVictoryVersion', async (_event, slotDir, { versio
   }
 });
 
+// Detect a Victory version folder around an opened file: the parent must
+// hold a manifest; the file is the data blob (possibly renamed, e.g. a
+// backup). Returns names, the companion 296-byte header and both paths.
+ipcMain.handle('viceforge:readSlotContext', async (_event, filePath) => {
+  try {
+    const dir = path.dirname(filePath);
+    const manifestPath = path.join(dir, 'manifest');
+    if (!fs.existsSync(manifestPath)) return null;
+    const headPath = fs.existsSync(path.join(dir, '1')) ? path.join(dir, '1') : null;
+    if (!headPath) return null;
+    const manifestBytes = await fsp.readFile(manifestPath);
+    const names = [];
+    for (let at = 0; at < manifestBytes.length;) {
+      const n = manifestBytes.readUInt32LE(at); at += 4;
+      names.push(manifestBytes.subarray(at, at + n).toString('utf8')); at += n;
+    }
+    const head = await fsp.readFile(headPath);
+    return {
+      names,
+      head,
+      versionDir: dir,
+      slotDir: path.dirname(dir)
+    };
+  } catch {
+    return null;
+  }
+});
+
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

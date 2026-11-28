@@ -112,3 +112,14 @@ export async function listVersions(slotFolder) {
   if (bridge) return bridge.listVersions(slotFolder);
   return null; // browser callers use handles instead
 }
+
+/**
+ * Electron: when the opened file sits inside a Victory version folder
+ * (`vN/0`, `vN/1`, `vN/manifest` — or a renamed blob like `0__BACKUP`),
+ * return the slot context { names, head, slotDir, versionDir } so saves can
+ * write a fresh vN+1 with the full blob pair. Web returns null.
+ */
+export async function detectVictoryContext(filePath) {
+  if (!bridge) return null;
+  return bridge.readSlotContext(filePath);
+}

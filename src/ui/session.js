@@ -20,26 +20,33 @@ const HISTORY_LIMIT = 100;
  * Victory version folder or .viss archive: { names, head, folder }.
  */
 export function createSession({ name, bytes, container = null, codec = null }) {
-  switch (detectRepresentation(bytes)) {
-    case 'archive': {
-      const slot = decodeArchive(bytes);
-      return createSession({
-        name, bytes: slot.data,
-        container: { names: slot.names, head: slot.head, folder: null },
-        codec
-      });
+  const representation = detectRepresentation(bytes);
+  const session = (() => {
+    switch (representation) {
+      case 'archive': {
+        const slot = decodeArchive(bytes);
+        return createSession({
+          name, bytes: slot.data,
+          container: { names: slot.names, head: slot.head, folder: container?.folder ?? null },
+          codec
+        });
+      }
+      case 'story-asav':
+        return storySession(name, bytes, container, codec);
+      case 'settings-asav':
+        return settingsSession(name, bytes, container);
+      case 'player-asav':
+        return playerSession(name, bytes, container);
+      case 'jsav':
+        return jsavSession(name, bytes);
+      default:
+        throw new Error('This file is not a supported GTA VI save (archive, story slot, settings, player or JSAV).');
     }
-    case 'story-asav':
-      return storySession(name, bytes, container, codec);
-    case 'settings-asav':
-      return settingsSession(name, bytes, container);
-    case 'player-asav':
-      return playerSession(name, bytes, container);
-    case 'jsav':
-      return jsavSession(name, bytes);
-    default:
-      throw new Error('This file is not a supported GTA VI save (archive, story slot, settings, player or JSAV).');
-  }
+  })();
+  // Remember how the file arrived so saving stays in the same representation.
+  session.sourceRepresentation = representation;
+  session.uploadName = name;
+  return session;
 }
 
 // ------------------------------------------------------------------ story
@@ -95,6 +102,16 @@ function storySession(name, bytes, container, codec) {
 
     // ---- container metadata (title / slot / timestamp), applied on seal
     metaEdit(id) { return edits.get('__meta:' + id)?.value; },
+
+    /** The container facts with pending metadata edits applied (for display). */
+    displayMeta() {
+      return {
+        ...opened.meta,
+        title: edits.get('__meta:title')?.value ?? opened.meta.title,
+        slot: edits.get('__meta:slot')?.value ?? opened.meta.slot,
+        savedUnixSeconds: edits.get('__meta:savedAt')?.value ?? opened.meta.savedUnixSeconds
+      };
+    },
 
     editMeta(id, value) {
       const before = {
@@ -250,6 +267,8 @@ function settingsSession(name, bytes, container) {
     undoDepth: () => history.undoDepth(),
     redoDepth: () => history.redoDepth(),
 
+    displayMeta() { return session.meta; },
+
     node(path) { return doc.node(path); },
 
     leafAt(path) {
@@ -365,6 +384,7 @@ function playerSession(name, bytes, container) {
     get editCount() { return 0; },
     undoDepth: () => 0,
     redoDepth: () => 0,
+    displayMeta() { return session.meta; },
     fields() { return {}; },
     changes() { return []; },
     async seal() { return { data: bytes, head, changes: [] }; },
@@ -395,6 +415,7 @@ function jsavSession(name, bytes) {
     get editCount() { return edits.size; },
     undoDepth: () => history.undoDepth(),
     redoDepth: () => history.redoDepth(),
+    displayMeta() { return session.meta; },
     numberAt(path) {
       const token = doc.numbers.get(pathKey(path));
       const edit = edits.get(pathKey(path));

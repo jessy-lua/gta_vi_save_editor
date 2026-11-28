@@ -182,12 +182,14 @@ function wireFieldRows(view, session, actions) {
 // --------------------------------------------------------------- save data
 
 function renderSaveData(view, session, actions) {
-  const meta = session.meta;
+  const meta = session.displayMeta?.() ?? session.meta;
   const canEditMeta = session.kind === 'story';
   const saved = meta.savedUnixSeconds !== '0'
     ? new Date(Number(meta.savedUnixSeconds) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
     : '—';
-  const slots = [...Array(16).keys()].map(i => 'SARC00' + String(i).padStart(2, '0'));
+  const slots = meta.slot === 'SARC0015'
+    ? ['SARC0015'] // the autosave class never moves to a manual slot id
+    : [...Array(15).keys()].map(i => 'SARC00' + String(i).padStart(2, '0'));
   view.innerHTML = `
   <section class="card"><div class="card-b">
     <div class="sec-head"><h2>Save data</h2><span class="tested"><i></i>Local · offline</span></div>
