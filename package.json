@@ -1,6 +1,6 @@
 {
   "name": "viceforge-save-editor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "GTA VI save editor — Victory slot, StorySave (.viss) and ASAV/JSAV formats, identical in web and Electron.",
   "type": "module",
   "license": "MIT",
