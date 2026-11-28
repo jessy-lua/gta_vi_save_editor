@@ -189,6 +189,124 @@ export function discover(doc) {
   };
 }
 
+// ----------------------------------------------------------------- bank
+
+/**
+ * Full bank mapping (reference: workshop/inventory-profile.cjs). Qualifies
+ * only when exactly one wallet is corroborated by the character statistics
+ * and the account scopes — this is what makes cash/checking/savings
+ * editable. On saves where the accounts are empty (zero balances are not
+ * stored), it throws and the editor falls back to display-only.
+ */
+export function bankModel(doc, selection = {}) {
+  const found = discover(doc);
+  const eligible = selection.walletId
+    ? found.wallets.filter(w => w.id === selection.walletId)
+    : found.wallets.filter(w => w.characterCandidates.length === 1);
+  const wallet = unique(eligible, 'wallet selection; choose a wallet with corroborating statistics');
+  const code = selection.characterCode === undefined
+    ? unique(wallet.characterCandidates, 'character mapping')
+    : selection.characterCode;
+  if (!wallet.characterCandidates.includes(code)) {
+    throw new Error('Chosen character code is not corroborated by the wallet and shared-account mirrors.');
+  }
+  const checkingStats = found.statistics
+    .filter(s => s.id === 262)
+    .map(s => ({ ...s, scope: found.scope(found.checking, s.value) }))
+    .filter(s => s.scope);
+  if (!checkingStats.length) throw new Error('No matching checking mirrors.');
+  const combined = checkingStats.map(s => {
+    const cash = found.stat(265, s.characterCode);
+    const total = found.stat(274, s.characterCode);
+    if (total.value !== cash.value + s.value) {
+      throw new Error('Combined money mirror mismatch.');
+    }
+    return { ...total, cashValue: cash.value, selected: s.characterCode === code, scope: s.scope };
+  });
+  const savingsStats = found.statistics
+    .filter(s => s.id === 275)
+    .map(s => ({ ...s, scope: found.scope(found.savings, s.value) }))
+    .filter(s => s.scope);
+  if (!savingsStats.length) throw new Error('No matching savings mirrors.');
+  return {
+    ...found,
+    cash: wallet.row,
+    walletId: wallet.id,
+    characterCode: code,
+    stats: {
+      cash: found.stat(265, code),
+      checking: checkingStats,
+      combined,
+      savings: savingsStats
+    }
+  };
+}
+
+/**
+ * Bank edit plan: moves cash/checking/savings to the target balances,
+ * distributing account totals across the mapped containers and updating
+ * every corroborated statistic mirror and the ledger history.
+ */
+export function bankPlan(doc, targets, selection = {}) {
+  const m = bankModel(doc, selection);
+  for (const k of Object.keys(LIMITS)) {
+    if (!Number.isSafeInteger(targets[k]) || targets[k] < 0 || targets[k] > LIMITS[k]) {
+      throw new Error(k + ' outside editor policy range.');
+    }
+  }
+  const changes = [];
+  const add = (path, value, old) => {
+    if (!Number.isSafeInteger(value) || Math.abs(value) > 2147483647) {
+      throw new Error('Unsafe money scalar.');
+    }
+    if (value !== old) changes.push({ path, value });
+  };
+  add(m.cash.quantityPath, targets.cash, m.cash.quantity);
+  add(m.stats.cash.path, targets.cash, m.stats.cash.value);
+
+  function distribute(account, total) {
+    let left = total;
+    for (const row of account.rows) {
+      const amount = Math.min(left, row.capacity);
+      left -= amount;
+      add(row.quantityPath, amount, row.quantity);
+    }
+    if (left) {
+      throw new Error(account.label + ' needs more independently mapped container capacity; refusing to overfill an unknown box.');
+    }
+  }
+  distribute(m.checking, targets.checking);
+  distribute(m.savings, targets.savings);
+
+  const changedValues = new Map(changes.map(c => [JSON.stringify(c.path), c.value]));
+  function scopedTotal(scope, total) {
+    return scope.kind === 'account-total'
+      ? total
+      : scope.rows.reduce((n, r) => n + (changedValues.get(JSON.stringify(r.quantityPath)) ?? r.quantity), 0);
+  }
+  for (const s of m.stats.checking) add(s.path, scopedTotal(s.scope, targets.checking), s.value);
+  for (const s of m.stats.combined) {
+    add(s.path, scopedTotal(s.scope, targets.checking) + (s.selected ? targets.cash : s.cashValue), s.value);
+  }
+  for (const s of m.stats.savings) add(s.path, scopedTotal(s.scope, targets.savings), s.value);
+
+  for (const k of ['checking', 'savings']) {
+    const l = m.ledgers[k];
+    if (targets[k] !== l.balance) {
+      add([...l.path, '$0x818f6f6d'], targets[k], l.balance);
+      add([...l.path, '$0xa662d8be'], l.delta + targets[k] - l.balance, l.delta);
+    }
+  }
+  return {
+    changes,
+    before: { cash: m.cash.quantity, checking: m.checking.total, savings: m.savings.total },
+    after: { ...targets },
+    limits: { ...LIMITS },
+    selection: { walletId: m.walletId, characterCode: m.characterCode },
+    mapping: 'current-document relationships with statistic/ledger corroboration; no protagonist name inferred'
+  };
+}
+
 // ---------------------------------------------------------------- stash
 
 /**

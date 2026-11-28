@@ -5,7 +5,7 @@
 import { locate } from './inventory.js';
 import { readInventories } from './inventory.js';
 import { joaat } from './joaat.js';
-import { resolveStash, stashReport, stashPlan } from './money.js';
+import { resolveStash, stashReport, stashPlan, bankModel, bankPlan, discover, LIMITS } from './money.js';
 
 const hashKey = name => '$0x' + joaat(name).toString(16).padStart(8, '0');
 
@@ -74,17 +74,50 @@ export function schema(doc) {
   const flag = findBlock(doc, 'Code', '$0x940e954d')?.value?.[hashKey('IsCheckPointSave')];
   if (typeof flag === 'boolean') states.isCheckpointSave = flag;
 
-  // Bed stash / wallet cash — only when the experimental mapping qualifies.
-  let wallet = null;
-  try {
-    wallet = resolveStash(doc);
-    const report = stashReport(wallet);
-    for (const name of ['stash', 'cash']) {
-      if (report.editable[name]) {
-        fields[name] = { value: report.balances[name], min: 0, max: report.limits[name] };
-      }
+  // Money storage places: bank accounts first (they own cash/checking/savings
+  // when the full mapping qualifies), then the bed-stash profile (stash, and
+  // cash on saves where the bank mapping does not qualify). Every place is
+  // reported for display even when it is zero or read-only.
+  let bank = null;
+  try { bank = bankModel(doc); } catch { /* accounts empty or not corroborated */ }
+  let stashProfile = null;
+  try { stashProfile = resolveStash(doc); } catch { /* no corroborated stash mapping */ }
+
+  const money = {};
+  if (bank) {
+    money.checking = { value: bank.checking.total, editable: true, max: LIMITS.checking };
+    money.savings = { value: bank.savings.total, editable: true, max: LIMITS.savings };
+    money.cash = { value: bank.cash.quantity, editable: true, max: LIMITS.cash };
+    money.stash = { value: stashProfile ? stashProfile.box.row.quantity : null, editable: false,
+      reason: 'bank mapping active — bed stash edits keep the money mirrors consistent only through one plan' };
+    fields.checking = { value: money.checking.value, min: 0, max: LIMITS.checking };
+    fields.savings = { value: money.savings.value, min: 0, max: LIMITS.savings };
+    fields.cash = { value: money.cash.value, min: 0, max: LIMITS.cash };
+  } else if (stashProfile) {
+    const report = stashReport(stashProfile);
+    money.checking = { value: report.balances.checking, editable: false,
+      reason: 'bank accounts are not corroborated for this save' };
+    money.savings = { value: report.balances.savings, editable: false,
+      reason: 'bank accounts are not corroborated for this save' };
+    money.stash = { value: report.balances.stash, editable: true };
+    if (report.editable.cash) {
+      money.cash = { value: report.balances.cash, editable: true };
+      fields.cash = { value: money.cash.value, min: 0, max: report.limits.cash };
+    } else {
+      money.cash = { value: 0, editable: false,
+        reason: 'wallet row not stored — hold some cash in-game and save again' };
     }
-  } catch { /* real Prologue samples lack a corroborated stash mapping */ }
+    fields.stash = { value: money.stash.value, min: 0, max: report.limits.stash };
+  } else {
+    // Nothing corroborated — try a display-only pass over the accounts.
+    try {
+      const d = discover(doc);
+      money.checking = { value: d.checking.total, editable: false, reason: 'bank accounts are not corroborated for this save' };
+      money.savings = { value: d.savings.total, editable: false, reason: 'bank accounts are not corroborated for this save' };
+    } catch { /* account structures not recognized at all */ }
+    money.stash = { value: null, editable: false, reason: 'no corroborated mapping for this save' };
+    money.cash = { value: null, editable: false, reason: 'no corroborated mapping for this save' };
+  }
 
   // Loose ammo stacks: single registered rows in external slots.
   let inventories = [];
@@ -116,9 +149,34 @@ export function schema(doc) {
     fields,
     bindings,
     states,
-    wallet,
-    report: wallet ? () => stashReport(wallet) : null,
-    planFunds: wallet ? targets => stashPlan(wallet, targets) : null
+    wallet: stashProfile,
+    bank,
+    money,
+    report: stashProfile ? () => stashReport(stashProfile) : null,
+    /**
+     * Apply money targets (any subset of stash/cash/checking/savings).
+     * Single-owner policy: when the bank mapping qualifies it owns
+     * cash/checking/savings; otherwise the stash profile owns stash+cash.
+     * The bed stash is never edited while the bank plan is active — both
+     * plans would write the same combined-money mirrors.
+     */
+    planFunds: targets => {
+      const current = {};
+      for (const k of ['stash', 'cash', 'checking', 'savings']) {
+        current[k] = money[k]?.value ?? 0;
+      }
+      const full = { ...current, ...targets };
+      if (bank) {
+        if (targets.stash !== undefined && targets.stash !== current.stash) {
+          throw new Error('Bed stash edits are disabled while the bank mapping is active.');
+        }
+        return bankPlan(doc, { cash: full.cash, checking: full.checking, savings: full.savings });
+      }
+      if (stashProfile) {
+        return stashPlan(stashProfile, full);
+      }
+      throw new Error('No money mapping is corroborated for this save.');
+    }
   };
 }
 

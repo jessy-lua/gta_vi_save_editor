@@ -5,6 +5,8 @@
 import { esc } from '../ui.js';
 
 export const FIELD_INFO = {
+  checking: { label: 'Bank account (checking)', desc: "The bank's own money boxes at this point in the story. Shops can spend all of it." },
+  savings: { label: 'Family Savings', desc: 'The family account; the game adds a box for each savings goal.' },
   stash: { label: 'Bed stash', desc: "What's stored at the safehouse bed stash. Up to the save's own mapped cap." },
   cash: { label: 'Wallet cash', desc: "Carried cash. Updates its corroborated statistics when saved; mirrors stay consistent." },
   clockHour: { label: 'Hour', desc: null },
@@ -28,7 +30,10 @@ export function sessionSections(session) {
   const sections = [];
   if (session.kind === 'story') {
     const fields = session.fields();
-    if (fields.stash || fields.cash) sections.push({ id: 'money', label: 'Money', icon: 'i-cash' });
+    const moneyState = session.mapping?.money ?? {};
+    if (Object.values(moneyState).some(m => m && m.value !== null) || fields.stash || fields.cash) {
+      sections.push({ id: 'money', label: 'Money', icon: 'i-cash' });
+    }
     if (fields.clockHour || fields.checkpointHour) sections.push({ id: 'world', label: 'World', icon: 'i-clock' });
     if (Object.keys(fields).some(k => k.startsWith('item.'))) sections.push({ id: 'ammo', label: 'Ammo', icon: 'i-crosshair' });
     sections.push({ id: 'savedata', label: 'Save data', icon: 'i-file' });
@@ -95,12 +100,15 @@ function sectionHead(group, session, count) {
 function renderFieldSection(view, session, group, actions) {
   const fields = session.fields();
   let ids;
-  if (group === 'money') ids = ['stash', 'cash'].filter(f => fields[f]);
+  if (group === 'money') {
+    const money = session.mapping?.money ?? {};
+    ids = ['stash', 'cash', 'checking', 'savings'].filter(f => money[f] && money[f].value !== null);
+  }
   else if (group === 'world') ids = ['clockHour', 'clockMinute', 'clockSecond', 'checkpointHour', 'checkpointMinute'].filter(f => fields[f]);
   else ids = Object.keys(fields).filter(k => k.startsWith('item.'));
 
-  const changed = ids.filter(f => fields[f].edited).length;
-  const rows = ids.map(id => fieldRow(id, fields[id], actions)).join('');
+  const changed = ids.filter(f => fields[f]?.edited).length;
+  const rows = ids.map(id => moneyRow(id, fields[id], session, actions)).join('');
   view.innerHTML = `
   <section class="card">
     <div class="card-b">
@@ -110,6 +118,29 @@ function renderFieldSection(view, session, group, actions) {
     </div>
   </section>`;
   wireFieldRows(view, session, actions);
+}
+
+function moneyRow(id, def, session, actions) {
+  const info = FIELD_INFO[id] ?? { label: id, desc: null };
+  const label = info.label || id;
+  const state = session.mapping?.money?.[id] ?? {};
+  // Read-only storage place (zero / not stored / mapping not corroborated).
+  if (state.editable === false || !def) {
+    const shown = state.value === null ? '—' : Number(state.value).toLocaleString();
+    return `
+    <div class="srow" data-field="${esc(id)}">
+      <div>
+        <div class="srow-label">${esc(label)}</div>
+        ${info.desc ? `<div class="srow-desc">${esc(info.desc)}</div>` : ''}
+      </div>
+      <div class="srow-edit">
+        <label>Stored balance</label>
+        <div class="srow-line"><span class="svalue readonly" id="s-${esc(id)}">${shown}</span></div>
+        <div class="swas">${esc(state.reason ?? '')}</div>
+      </div>
+    </div>`;
+  }
+  return fieldRow(id, def, actions);
 }
 
 function fieldRow(id, def, actions) {

@@ -76,6 +76,7 @@
 .svalue.small{font-size:14px;padding:8px 12px;max-width:130px}
 .svalue.modified{border-color:var(--amber);box-shadow:0 0 12px rgba(255,176,32,.18)}
 .svalue.modified:focus{border-color:var(--amber)}
+.svalue.readonly{color:var(--tx2);border-style:dashed;cursor:default}
 .svalue.shake{animation:shake .4s}
 .swas{font-size:12px;color:var(--amber);min-height:16px}
 .srow .btn.max{padding:10px 16px;border-radius:11px}
