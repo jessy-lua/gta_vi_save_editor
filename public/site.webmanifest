@@ -1,0 +1,18 @@
+{
+  "name": "ViceForge — GTA VI Save Editor",
+  "short_name": "ViceForge",
+  "description": "Local, offline editor for Grand Theft Auto VI saves — Victory slots, .viss archives and raw ASAV/JSAV files. Everything stays in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0716",
+  "theme_color": "#0b0716",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

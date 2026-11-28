@@ -1,5 +1,6 @@
 // Entry point: load the codec tables, build the codec, start the app.
 
+import './styles/fonts.css';
 import './styles/base.css';
 import './styles/panels.css';
 import './styles/overlays.css';
