@@ -111,12 +111,17 @@ if (fs.existsSync(SG)) {
     let named = 0, hinted = 0;
     for (const [hash, note] of Object.entries(dump)) {
       // 'kind | label | name' (3 parts) is a proven name; 2 parts is a display
-      // label. Module-constant notes (single part with '.') are family
-      // documentation — they go in the report, never as display names.
+      // label; a module-constant note ('money.SEC_INV') is the reference
+      // app's own family hint for the hash — an approximate name, kept (the
+      // module path stays in the source field for the inspector).
       const parts = note.split(' | ');
       if (parts.length === 3) { offer(hash, parts[2], 3, 'savegarage:runtime'); named++; }
       else if (parts.length === 2) { offer(hash, parts[1], 2, 'savegarage:label'); hinted++; }
-      else hinted++;
+      else if (note.includes('.')) {
+        const [mod, varName] = note.split('.');
+        offer(hash, varName, 2, `savegarage:${mod} constant`);
+        hinted++;
+      } else hinted++;
     }
     console.log(`save-garage runtime table: ${named} named, ${hinted} label/family hints`);
   }
