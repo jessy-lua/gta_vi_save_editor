@@ -1,0 +1,58 @@
+{
+ "03a885e6": {
+  "name": "Mandy",
+  "where": "engine\\textlabels.py (lowercase)"
+ },
+ "072b3ff4": {
+  "name": "player_jason",
+  "where": "engine\\player.py (exact-case)"
+ },
+ "203e2854": {
+  "name": "Ragdoll",
+  "where": "engine\\gamelabels.py (lowercase)"
+ },
+ "25584db6": {
+  "name": "Camera",
+  "where": "engine\\savekeys.py (lowercase)"
+ },
+ "3ef528fe": {
+  "name": "Yolanda",
+  "where": "engine\\textlabels.py (lowercase)"
+ },
+ "44e21c90": {
+  "name": "base",
+  "where": "engine\\app.py (exact-case)"
+ },
+ "4b62d3b2": {
+  "name": "Language",
+  "where": "ui\\i18n\\ar.json (lowercase)"
+ },
+ "74aecfec": {
+  "name": "help",
+  "where": "engine\\savedit.py (exact-case)"
+ },
+ "b80c6ae8": {
+  "name": "Audio",
+  "where": "engine\\savekeys.py (lowercase)"
+ },
+ "d058819f": {
+  "name": "player_lucia",
+  "where": "engine\\player.py (exact-case)"
+ },
+ "dfa7f6e3": {
+  "name": "Joey",
+  "where": "engine\\textlabels.py (lowercase)"
+ },
+ "e608de7b": {
+  "name": "clock",
+  "where": "engine\\world.py (exact-case)"
+ },
+ "f7550e55": {
+  "name": "Cal",
+  "where": "engine\\textlabels.py (lowercase)"
+ },
+ "fcc85334": {
+  "name": "tablecompleted",
+  "where": "engine\\activities2.py (exact-case)"
+ }
+}

@@ -99,6 +99,53 @@ if (fs.existsSync(SG)) {
   }
 }
 
+// ---- save-garage runtime table -------------------------------------------
+// tools/savegarage-runtime-names.json is dumped from the reference app's own
+// Python engine (hashnames._table() plus module family constants) — see
+// work/analyze-unknowns.mjs. Curated name rows (kind | label | name) rank as
+// proven; bare family/constant notes rank as labels.
+{
+  const runtime = 'tools/savegarage-runtime-names.json';
+  if (fs.existsSync(runtime)) {
+    const dump = JSON.parse(fs.readFileSync(runtime, 'utf8'));
+    let named = 0, hinted = 0;
+    for (const [hash, note] of Object.entries(dump)) {
+      // 'kind | label | name' (3 parts) is a proven name; 2 parts is a display
+      // label. Module-constant notes (single part with '.') are family
+      // documentation — they go in the report, never as display names.
+      const parts = note.split(' | ');
+      if (parts.length === 3) { offer(hash, parts[2], 3, 'savegarage:runtime'); named++; }
+      else if (parts.length === 2) { offer(hash, parts[1], 2, 'savegarage:label'); hinted++; }
+      else hinted++;
+    }
+    console.log(`save-garage runtime table: ${named} named, ${hinted} label/family hints`);
+  }
+}
+
+// ---- names combed out of save-garage's code -------------------------------
+// work/analyze-unknowns.mjs matches unknown hashes against every string
+// literal in the save-garage repo (the app builds many names at runtime).
+{
+  const harvested = 'tools/harvested-names.json';
+  if (fs.existsSync(harvested)) {
+    const dump = JSON.parse(fs.readFileSync(harvested, 'utf8'));
+    let n = 0;
+    for (const [hash, hit] of Object.entries(dump)) {
+      offer(hash, hit.name, 2, 'savegarage:harvested');
+      n++;
+    }
+    console.log(`harvested from save-garage code: ${n}`);
+  }
+  // BuckMe checking boxes documented in money.py's header (no constant forms).
+  const boxes = {
+    '26457c8e': 'checking money box 15000 (BuckMe)',
+    '33894998': 'checking money box 85000 (BuckMe)',
+    '00fc0216': 'checking money box (BuckMe)',
+    'db44180c': 'checking money box (BuckMe)'
+  };
+  for (const [hash, name] of Object.entries(boxes)) offer(hash, name, 2, 'savegarage:docstring');
+}
+
 // ---- community bulk -------------------------------------------------------
 // The 1.4M-entry brute-force tables (archive entry names, script internals)
 // are streamed: only hashes observed in real saves are kept.
