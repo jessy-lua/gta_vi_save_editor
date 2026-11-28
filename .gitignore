@@ -29,3 +29,5 @@ Thumbs.db
 
 # Local scratch (fixtures generated from a real save, oracle scripts)
 /work/
+/release/
+/release-fresh/

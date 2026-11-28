@@ -2,7 +2,7 @@
 // The renderer stays identical to the web build; everything platform
 // specific goes through the IPC API below.
 
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -16,6 +16,8 @@ const OPEN_FILTERS = [
 let win = null;
 
 function createWindow() {
+  if (app.isPackaged) Menu.setApplicationMenu(null);
+
   win = new BrowserWindow({
     width: 1560,
     height: 980,

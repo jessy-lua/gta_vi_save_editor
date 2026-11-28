@@ -30,16 +30,19 @@ async function boot() {
     platform === 'electron'
       ? 'Desktop mode — saves write new version folders directly.'
       : 'Browser mode — everything stays local; nothing is uploaded.';
-  // Test hook: lets browser checks open bytes without the file picker.
-  window.__viceforgeDebug = {
-    openBytes: (name, bytes) => app.openBytes(name, bytes),
-    session: () => app.state.session,
-    sealCurrent: async () => {
-      const s = app.state.session;
-      const sealed = await s.seal();
-      return { bytes: sealed.data, head: sealed.head, changes: sealed.changes.length };
-    }
-  };
+  // Test hook for the automated browser checks — dev builds only; never in
+  // a production bundle.
+  if (import.meta.env.DEV) {
+    window.__viceforgeDebug = {
+      openBytes: (name, bytes) => app.openBytes(name, bytes),
+      session: () => app.state.session,
+      sealCurrent: async () => {
+        const s = app.state.session;
+        const sealed = await s.seal();
+        return { bytes: sealed.data, head: sealed.head, changes: sealed.changes.length };
+      }
+    };
+  }
 
   // The app is up: drop the boot skeleton.
   document.body.classList.remove('booting');
