@@ -20,8 +20,8 @@ jobs:
       version: ${{ steps.bump.outputs.version }}
       display: ${{ steps.bump.outputs.display }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - id: bump
@@ -44,13 +44,13 @@ jobs:
         include:
           - { id: windows-x64, os: windows-latest, flags: "--win --x64" }
           - { id: linux-x64,   os: ubuntu-latest,  flags: "--linux --x64" }
-          - { id: macos-arm64, os: macos-14,       flags: "--mac --arm64" }
+          - { id: macos-arm64, os: macos-15,       flags: "--mac --arm64" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: v${{ needs.bump.outputs.display }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -58,7 +58,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx electron-builder ${{ matrix.flags }} --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: viceforge-${{ matrix.id }}
           path: |
@@ -74,13 +74,13 @@ jobs:
     needs: [bump, build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
       - name: Checksums
         run: cd artifacts && sha256sum * > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ needs.bump.outputs.display }}
           name: ViceForge v${{ needs.bump.outputs.display }}
