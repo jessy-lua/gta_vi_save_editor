@@ -348,12 +348,15 @@ export function createTree(session, actions) {
     const open = (isObjNode(node)) && (state.expanded.has(pk) || (state.search && vis.sub));
     const isObj = isObjNode(node);
     const modified = isEdited(node);
-    const name = node.label ? `<span class="anno${node.tier === 'likely' ? ' guess' : ''}">${node.tier === 'likely' ? '≈ ' : ''}${esc(node.label)}</span>` : '';
-    out.push(`<div class="row${depth === 0 ? ' rootrow' : ''}" style="--d:${depth}" data-node="${esc(pk)}" data-kind="${node.kind}">`);
+    // Label-first: a known hash shows its name as the primary text; the raw
+    // key shows only when the dictionary has no name. The full hash stays
+    // available on hover and in the inspector.
+    const primary = node.label ?? node.key;
+    out.push(`<div class="row${depth === 0 ? ' rootrow' : ''}" style="--d:${depth}" data-node="${esc(pk)}" data-kind="${node.kind}"${node.label ? ` title="${esc(node.key)}"` : ''}>`);
     out.push(`<button class="chev${isObj ? (open ? ' open' : '') : ' leafpad'}" data-act="toggle" data-path="${esc(pk)}" ${isObj ? '' : 'tabindex="-1"'} aria-label="Expand"><svg class="ic sm"><use href="#i-chev"/></svg></button>`);
-    // The whole key — hash and name — toggles groups and selects leaves.
+    // The whole key — label or hash — toggles groups and selects leaves.
     const keyAct = isObj ? 'toggle' : 'select';
-    out.push(`<button class="keybtn" data-act="${keyAct}" data-path="${esc(pk)}"${isObj ? ` aria-expanded="${open}"` : ''}><span class="hash">${esc(node.key)}</span>${name}</button>`);
+    out.push(`<button class="keybtn" data-act="${keyAct}" data-path="${esc(pk)}"${isObj ? ` aria-expanded="${open}"` : ''}><span class="hash">${esc(primary)}</span></button>`);
     out.push(`<span class="badge ${badgeClass(null, node)}">${badgeText(null, node)}</span>`);
     out.push('<span class="valzone">');
     if (node.kind === 'leaf') {

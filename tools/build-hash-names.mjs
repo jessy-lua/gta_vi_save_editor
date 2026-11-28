@@ -15,6 +15,13 @@ import path from 'node:path';
 const DB = 'references/gta6-hash-database/data';
 const SG = 'references/save-garage/engine';
 const OUT = path.resolve('src/data/hash-names.json');
+// Hashes observed in real saves (keys, index identities and ID-like values)
+// — see work/scan-save-hashes.mjs. Community bulk entries are kept only when
+// they hit this set, so the shipped dictionary carries exactly what saves
+// use, not the 1.4M-entry archive-path brute force.
+const OBSERVED = fs.existsSync('tools/observed-hashes.json')
+  ? new Set(JSON.parse(fs.readFileSync('tools/observed-hashes.json', 'utf8')))
+  : null;
 
 const CONFIDENCE_RANK = { confirmed: 3, likely: 2, possible: 1, speculative: 0 };
 
@@ -90,6 +97,31 @@ if (fs.existsSync(SG)) {
     while ((m = hexName.exec(text))) offer(m[1], m[2], 3, 'savegarage:' + file);
     while ((m = nameHex.exec(text))) offer(m[2], m[1], 3, 'savegarage:' + file);
   }
+}
+
+// ---- community bulk -------------------------------------------------------
+// The 1.4M-entry brute-force tables (archive entry names, script internals)
+// are streamed: only hashes observed in real saves are kept.
+if (OBSERVED && fs.existsSync(path.join(DB, 'community'))) {
+  let kept = 0;
+  for (const file of fs.readdirSync(path.join(DB, 'community')).filter(f => f.endsWith('.tsv'))) {
+    const lines = fs.readFileSync(path.join(DB, 'community', file), 'utf8').split(/\r?\n/);
+    const header = lines[0].split('\t');
+    const hashCol = header.indexOf('hash');
+    const nameCol = header.indexOf('name');
+    if (hashCol < 0 || nameCol < 0) continue;
+    for (const line of lines.slice(1)) {
+      if (!line) continue;
+      const cols = line.split('\t');
+      const hash = cols[hashCol]?.trim().toLowerCase();
+      if (!OBSERVED.has(hash)) continue;
+      offer(hash, cols[nameCol], 2, 'community:observed');
+      kept++;
+    }
+  }
+  console.log(`community: kept ${kept} entries observed in real saves`);
+} else if (!OBSERVED) {
+  console.log('community: skipped (no tools/observed-hashes.json — run work/scan-save-hashes.mjs)');
 }
 
 const out = {};
