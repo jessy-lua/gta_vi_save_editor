@@ -1,8 +1,12 @@
 # ViceForge — GTA VI Save Editor
 
+[![Make release](https://github.com/jessy-lua/gta_vi_save_editor/actions/workflows/release.yml/badge.svg)](https://github.com/jessy-lua/gta_vi_save_editor/actions/workflows/release.yml)
+
 A local, offline editor for Grand Theft Auto VI saves. One codebase that runs
 identically as a web app and as an Electron desktop app: open one save file,
 edit values, save. Nothing is uploaded anywhere.
+
+![ViceForge with a story slot open and one value changed — the money row shows the original balance and the save is pending](docs/editor.jpg)
 
 ## What it opens
 
@@ -48,6 +52,24 @@ Binary property table — shown read-only with a hex map.
 Every `$0x…` key is a Jenkins one-at-a-time hash of a field name. The Hash
 Lab computes hashes as you type; the built-in dictionary (5,200+ names from
 the community database) labels keys as verified or likely.
+
+## Releases
+
+Releases are fully automated. In the repo's **Actions** tab, pick
+**Make release → Run workflow** and it will:
+
+1. bump the version (`1.0 → 1.1 … 1.9 → 2.0 → 2.1 …`), commit and tag it;
+2. build the desktop app on three runners — **Windows x64** (NSIS installer
+   + portable zip), **Linux x64** (AppImage + tar.gz) and **macOS Apple
+   Silicon** (dmg + zip);
+3. publish a GitHub release with the artifacts and their SHA-256 checksums.
+
+The version lives in `package.json` and shows in the header next to the
+wordmark; the app itself never ships a dev or stale number, because every
+release build is cut from the tagged commit.
+
+Manual desktop builds stay available: `build-electron.bat` (Windows) and
+`build-electron.sh` (macOS/Linux).
 
 ## Running
 

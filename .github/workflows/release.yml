@@ -1,0 +1,102 @@
+# Manual release pipeline. Every run bumps the version (1.0 → 1.1 … 1.9 → 2.0),
+# commits + tags it on main, builds the Electron app for Windows x64,
+# Linux x64 and macOS Apple Silicon, and publishes a GitHub release.
+#
+# Run it from the Actions tab: "Make release" → Run workflow.
+
+name: Make release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    name: Bump version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      display: ${{ steps.bump.outputs.display }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: bump
+        run: node tools/bump-version.mjs --write
+      - name: Commit, tag, push
+        run: |
+          git config user.name "viceforge-release[bot]"
+          git config user.email "viceforge-release[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "Release v${{ steps.bump.outputs.display }}"
+          git tag "v${{ steps.bump.outputs.display }}"
+          git push origin main "v${{ steps.bump.outputs.display }}"
+
+  build:
+    name: Build ${{ matrix.id }}
+    needs: bump
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: windows-x64, os: windows-latest, flags: "--win --x64" }
+          - { id: linux-x64,   os: ubuntu-latest,  flags: "--linux --x64" }
+          - { id: macos-arm64, os: macos-14,       flags: "--mac --arm64" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.bump.outputs.display }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.flags }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viceforge-${{ matrix.id }}
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.dmg
+            release/*.AppImage
+            release/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [bump, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: cd artifacts && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.bump.outputs.display }}
+          name: ViceForge v${{ needs.bump.outputs.display }}
+          body: |
+            ViceForge **v${{ needs.bump.outputs.display }}**
+
+            | File | For |
+            | --- | --- |
+            | `ViceForge-Setup-…exe` | Windows x64 installer |
+            | `ViceForge-…-win.zip` | Windows x64, portable |
+            | `ViceForge-…-mac.dmg` | macOS Apple Silicon |
+            | `ViceForge-…-mac.zip` | macOS Apple Silicon, portable |
+            | `ViceForge-…-linux.AppImage` | Linux x64 |
+            | `ViceForge-…-linux.tar.gz` | Linux x64, portable |
+
+            SHA-256 checksums in `SHA256SUMS.txt`. Open a save file, edit, save —
+            everything stays local.
+          files: artifacts/*
+          generate_release_notes: true

@@ -11,6 +11,7 @@ import { createCodec } from './core/story-codec.js';
 import { createApp } from './ui/app.js';
 import { toast } from './ui/ui.js';
 import { platform } from './platform/files.js';
+import { APP_VERSION } from './version.js';
 
 import tablesUrl from './core/data/codec-tables.bin?url';
 
@@ -26,6 +27,7 @@ async function boot() {
   }
 
   const app = createApp({ codec });
+  document.getElementById('brandVersion').textContent = APP_VERSION;
   document.querySelector('#abSub').textContent =
     platform === 'electron'
       ? 'Desktop mode — saves write new version folders directly.'
