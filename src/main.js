@@ -39,6 +39,10 @@ async function boot() {
       return { bytes: sealed.data, head: sealed.head, changes: sealed.changes.length };
     }
   };
+
+  // The app is up: drop the boot skeleton.
+  document.body.classList.remove('booting');
+  document.getElementById('bootSkeleton')?.remove();
 }
 
 boot();

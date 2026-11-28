@@ -8,9 +8,72 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Boot skeleton: inline so it applies before the module CSS arrives and
+     the unstyled markup (the huge raw sun svg) can never flash. main.js
+     removes body.booting once the app is ready. */
+  html, body { background: #0b0716; }
+  body.booting > *:not(#bootSkeleton) { display: none !important; }
+  #bootSkeleton{
+    position:fixed;inset:0;z-index:9999;background:#0b0716;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #bootSkeleton .preview{
+    width:min(1560px,94vw);opacity:.55;filter:blur(7px) saturate(1.1);
+    transform:translateY(-6px);
+  }
+  #bootSkeleton .row{display:flex;gap:14px;margin-bottom:14px}
+  #bootSkeleton .bar{height:56px;border-radius:14px;flex:none;
+    background:linear-gradient(160deg,rgba(255,46,136,.22),rgba(160,107,255,.14));
+    border:1px solid rgba(190,160,255,.14)}
+  #bootSkeleton .bar.logo{width:230px}
+  #bootSkeleton .bar.grow{flex:1}
+  #bootSkeleton .bar.act{width:120px}
+  #bootSkeleton .strip{display:flex;gap:10px;margin-bottom:16px}
+  #bootSkeleton .card{width:220px;height:64px;border-radius:12px;
+    background:rgba(34,21,67,.6);border:1px solid rgba(190,160,255,.12)}
+  #bootSkeleton .cols{display:flex;gap:16px}
+  #bootSkeleton .col{border-radius:14px;
+    background:linear-gradient(160deg,rgba(34,21,67,.72),rgba(26,16,51,.86));
+    border:1px solid rgba(190,160,255,.14)}
+  #bootSkeleton .col.side{width:280px;height:520px}
+  #bootSkeleton .col.main{flex:1;height:520px}
+  #bootSkeleton .col.insp{width:320px;height:420px}
+  #bootSkeleton .pulse{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    display:flex;flex-direction:column;align-items:center;gap:14px}
+  #bootSkeleton .sun{width:44px;height:44px;border-radius:50%;
+    background:linear-gradient(#ffb020,#ff6a3d 55%,#ff2e88);
+    box-shadow:0 0 24px rgba(255,46,136,.5);animation:bootPulse 1.6s ease-in-out infinite}
+  #bootSkeleton .word{font:600 11px/1 ui-monospace,monospace;letter-spacing:.34em;color:#8f86b8}
+  @keyframes bootPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.12);opacity:1}}
+</style>
 <script type="module" src="/src/main.js"></script>
 </head>
-<body>
+<body class="booting">
+
+<div id="bootSkeleton" aria-hidden="true">
+  <div class="preview">
+    <div class="row">
+      <div class="bar logo"></div>
+      <div class="bar grow"></div>
+      <div class="bar act"></div>
+      <div class="bar act"></div>
+      <div class="bar act"></div>
+    </div>
+    <div class="strip">
+      <div class="card"></div><div class="card"></div><div class="card"></div>
+    </div>
+    <div class="cols">
+      <div class="col side"></div>
+      <div class="col main"></div>
+      <div class="col insp"></div>
+    </div>
+  </div>
+  <div class="pulse">
+    <div class="sun"></div>
+    <div class="word">VICEFORGE</div>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16"/></symbol>

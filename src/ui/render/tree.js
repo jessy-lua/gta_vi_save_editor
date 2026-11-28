@@ -349,9 +349,11 @@ export function createTree(session, actions) {
     const isObj = isObjNode(node);
     const modified = isEdited(node);
     const name = node.label ? `<span class="anno${node.tier === 'likely' ? ' guess' : ''}">${node.tier === 'likely' ? '≈ ' : ''}${esc(node.label)}</span>` : '';
-    out.push(`<div class="row${depth === 0 ? ' rootrow' : ''}" data-node="${esc(pk)}" data-kind="${node.kind}">`);
+    out.push(`<div class="row${depth === 0 ? ' rootrow' : ''}" style="--d:${depth}" data-node="${esc(pk)}" data-kind="${node.kind}">`);
     out.push(`<button class="chev${isObj ? (open ? ' open' : '') : ' leafpad'}" data-act="toggle" data-path="${esc(pk)}" ${isObj ? '' : 'tabindex="-1"'} aria-label="Expand"><svg class="ic sm"><use href="#i-chev"/></svg></button>`);
-    out.push(`<button class="keybtn" data-act="select" data-path="${esc(pk)}"><span class="hash">${esc(node.key)}</span>${name}</button>`);
+    // The whole key — hash and name — toggles groups and selects leaves.
+    const keyAct = isObj ? 'toggle' : 'select';
+    out.push(`<button class="keybtn" data-act="${keyAct}" data-path="${esc(pk)}"${isObj ? ` aria-expanded="${open}"` : ''}><span class="hash">${esc(node.key)}</span>${name}</button>`);
     out.push(`<span class="badge ${badgeClass(null, node)}">${badgeText(null, node)}</span>`);
     out.push('<span class="valzone">');
     if (node.kind === 'leaf') {
@@ -399,7 +401,7 @@ export function createTree(session, actions) {
       }
       return null;
     }
-    return walk(roots(), path);
+    return walk(rootNodes(), path);
   }
 
   // ---- events ---------------------------------------------------------------
@@ -411,6 +413,8 @@ export function createTree(session, actions) {
     if (act === 'toggle') {
       if (state.expanded.has(pk)) state.expanded.delete(pk);
       else state.expanded.add(pk);
+      const node = findNode(pk);
+      if (node) actions.inspect(node);
       renderInto(btn.closest('#sectionView'));
     } else if (act === 'select') {
       state.selected = pk;
